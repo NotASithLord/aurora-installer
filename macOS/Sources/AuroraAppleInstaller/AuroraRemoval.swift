@@ -359,6 +359,9 @@
         members.filter { $0.type == "Apple_APFS" } + members.filter { $0.type != "Apple_APFS" }
       self.macOS = macOS
       targetMacOSBytes = macOS.size
+      // Named so the ticket lists a kept iOS container as another system.
+      preservedStores =
+        disk.preservedForeignStores.isEmpty ? nil : disk.preservedForeignStores.sorted()
       let freed = NativePartitionErase.freedExtent(members: members, snapshot: snapshot)
       erased = RemovalErasedRegion(
         anchor: anchor.uppercased(), name: region.name, memberUUIDs: region.memberUUIDs,
