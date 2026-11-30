@@ -47,7 +47,8 @@ enum RecoveryBranding {
   /// Omarchy flavour's asset is bundled.
   static let mark: NSImage? = {
     switch flavour {
-    case .aurora: return RecoveryBrand.logo
+    // Non-fatal: window-state tests run without the app bundle's resources.
+    case .aurora: return image("AuroraLogo")
     case .omarchy: return image("OmarchyLogo")
     }
   }()
