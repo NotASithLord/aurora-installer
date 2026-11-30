@@ -13,7 +13,7 @@
   ///     cd macOS && AURORA_UI_SHOTS_DIR=$PWD/.build/ui-shots \
   ///       swift test --filter UIScreenshotTests
   ///
-  /// It writes `<dir>/<appearance>-<W>x<H>/<screen>.png` for the light and
+  /// It writes `<dir>/<appearance>-<W>x<H>/<flavour>-<screen>.png` for the light and
   /// dark appearances at the window's default and minimum sizes, and
   /// `<dir>/index.txt` with every file written and every screen that failed.
   /// Screens draw in an offscreen window; `AURORA_UI_SHOTS_RENDERER=imagerenderer`
@@ -644,7 +644,9 @@
 
     @discardableResult
     func write(_ image: NSBitmapImageRep, folder: String, name: String) -> String {
-      let relative = "\(folder)/\(name).png"
+      // The flavour is chosen at compile time (AURORA_FLAVOUR), so each run
+      // names its shots with it and the two flavours' runs never collide.
+      let relative = "\(folder)/\(InstallerFlavour.current.id.rawValue)-\(name).png"
       let url = directory.appendingPathComponent(relative)
       do {
         try FileManager.default.createDirectory(
