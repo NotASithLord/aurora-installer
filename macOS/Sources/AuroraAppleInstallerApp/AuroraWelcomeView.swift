@@ -97,6 +97,7 @@ struct AuroraWelcomeView: View {
       Group {
         if showsHero, let featured {
           hero(featured)
+            .chooserFrame("hero", to: onLayoutFrame)
             .transition(.opacity)
         } else {
           VStack(alignment: .leading, spacing: Space.m) {

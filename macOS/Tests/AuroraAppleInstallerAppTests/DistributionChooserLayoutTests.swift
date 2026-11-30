@@ -45,7 +45,12 @@
           )
           .environment(\.colorScheme, .light)
           // The chooser's layout, whichever flavour this build is.
-          .environment(\.installerFlavour, .aurora))
+          .environment(\.installerFlavour, .aurora)
+          .frame(width: size.width, height: size.height))
+        // The window keeps its size, as the app's window does, instead of
+        // growing to the page's ideal height: the page's scroll view would
+        // otherwise ask for all of its content and push the footer off.
+        hosting.sizingOptions = []
         hosting.frame = CGRect(origin: .zero, size: size)
         window.contentView = hosting
         view = hosting
@@ -134,36 +139,49 @@
             let label = "\(distribution.id) of \(list.count) at \(size)"
             let continueButton = try XCTUnwrap(hosted.frames["continue"], label)
             let notice = try XCTUnwrap(hosted.frames["notice"], label)
-            let choices = try XCTUnwrap(hosted.frames["choices"], label)
             XCTAssertGreaterThanOrEqual(continueButton.height, 28, label)
             XCTAssertTrue(hosted.bounds.contains(continueButton), "\(label): \(continueButton)")
             XCTAssertTrue(hosted.bounds.contains(notice), "\(label): \(notice)")
-            XCTAssertLessThanOrEqual(choices.maxY, notice.minY + 0.5, label)
-            XCTAssertLessThanOrEqual(notice.maxY, continueButton.minY, label)
+            // The footer: the notice at the left, Continue at the right.
+            XCTAssertLessThanOrEqual(notice.maxX, continueButton.minX, label)
+            if let hero = hosted.frames["hero"] {
+              // The featured entry's first screen fits above the footer.
+              XCTAssertNil(hosted.frames["choices"], label)
+              XCTAssertLessThanOrEqual(hero.maxY, notice.minY, label)
+            } else {
+              // The list starts above the footer and scrolls under the
+              // title when it is taller than the room left.
+              let choices = try XCTUnwrap(hosted.frames["choices"], label)
+              XCTAssertLessThan(choices.minY, notice.minY, label)
+            }
           }
         }
       }
     }
 
-    func testTheNoticeFollowsTheChoicesWhenTheyFit() throws {
-      // At the default size four distributions need no scrolling, and the
-      // notice sits right under the desktops with no blank band between.
+    func testTheChoicesFitAboveTheFooterAtTheDefaultSize() throws {
+      // At the default size four distributions need no scrolling: the last
+      // desktop and the content's bottom margin end above the notice. The
+      // footer stays at the window's bottom edge.
       let hosted = host(Self.sizes[1], Self.lists[0])
       defer { hosted.window.close() }
       let choices = try XCTUnwrap(hosted.frames["choices"])
       let notice = try XCTUnwrap(hosted.frames["notice"])
       let lastDesktop = try XCTUnwrap(hosted.frames["desktop-minimal"])
       XCTAssertLessThanOrEqual(lastDesktop.maxY, choices.maxY, "the desktops are not cut off")
-      XCTAssertLessThanOrEqual(notice.minY - lastDesktop.maxY, Space.xl + 0.5)
+      XCTAssertLessThanOrEqual(lastDesktop.maxY + Space.l, notice.minY + 0.5)
     }
 
     func testOneDesktopIsARowNotALoneCard() throws {
+      // SteamOS has one desktop. Omarchy has one too, but with Omarchy
+      // selected the first screen is its hero card, not the list.
       let hosted = host(
-        Self.sizes[0], Self.lists[1], selection: AuroraInstallationSelection(.omarchy))
+        Self.sizes[0], DistributionFixtures.registry,
+        selection: AuroraInstallationSelection(DistributionFixtures.steamOS))
       defer { hosted.window.close() }
       let row = try XCTUnwrap(hosted.frames["desktop-only"])
       XCTAssertLessThan(row.height, Layout.tileHeight)
-      XCTAssertNil(hosted.frames["desktop-hyprland"])
+      XCTAssertNil(hosted.frames["desktop-gamemode"])
     }
 
     func testDesktopCardsShareOneSize() throws {
