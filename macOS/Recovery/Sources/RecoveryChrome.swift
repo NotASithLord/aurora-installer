@@ -358,7 +358,10 @@ final class RecoveryProgressBar: AuroraLayerView {
   }
   private let fill = CALayer()
   private let flow = CAGradientLayer()
-  private var shimmerWidth: CGFloat = 0
+  // Double, not CGFloat: a stored CGFloat's field record refers to CGFloat's
+  // type descriptor in the Swift CoreFoundation overlay, which the macOS 13.5
+  // Recovery stub lacks (build-app.sh's link check).
+  private var shimmerWidth: Double = 0
   private var motionObserver: NSObjectProtocol?
 
   override init(frame frameRect: NSRect) {
@@ -407,15 +410,18 @@ final class RecoveryProgressBar: AuroraLayerView {
     let end = cg(\.flowEnd)
     flow.colors = [start, mid, end, start, mid, end, start]
     let moving = !AuroraStyle.reduceMotion && window != nil && fraction > 0 && fraction < 1
-    if moving && (flow.animation(forKey: "shimmer") == nil || shimmerWidth != width) {
+    if moving && (flow.animation(forKey: "shimmer") == nil || shimmerWidth != Double(width)) {
       let shimmer = CABasicAnimation(keyPath: "transform.translation.x")
-      shimmer.fromValue = -width
-      shimmer.toValue = 0
+      // NSNumber from Double: boxing a CGFloat into Any needs CGFloat's type
+      // metadata, which lives in the Swift CoreFoundation overlay that the
+      // macOS 13.5 Recovery stub lacks (build-app.sh's link check).
+      shimmer.fromValue = NSNumber(value: -Double(width))
+      shimmer.toValue = NSNumber(value: 0.0)
       shimmer.duration = AuroraDesign.Motion.shimmerPeriod
       shimmer.repeatCount = .infinity
       shimmer.timingFunction = CAMediaTimingFunction(name: .linear)
       flow.add(shimmer, forKey: "shimmer")
-      shimmerWidth = width
+      shimmerWidth = Double(width)
     } else if !moving {
       flow.removeAnimation(forKey: "shimmer")
     }

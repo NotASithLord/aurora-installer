@@ -70,7 +70,9 @@ enum AuroraStyle {
     var result: [NSAttributedString.Key: Any] = [
       .font: font(style), .foregroundColor: color, .paragraphStyle: paragraph,
     ]
-    if style.tracking != 0 { result[.kern] = CGFloat(style.tracking) }
+    // NSNumber, not a boxed CGFloat: CGFloat's metadata is in the Swift
+    // CoreFoundation overlay, which the macOS 13.5 Recovery stub lacks.
+    if style.tracking != 0 { result[.kern] = NSNumber(value: Double(style.tracking)) }
     return result
   }
 
