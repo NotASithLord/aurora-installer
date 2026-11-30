@@ -36,7 +36,7 @@ struct AuroraRemovalSheet: View {
   private var fixedHeightCap: CGFloat?
   private var preloaded = false
   private var onControlFrame: ((String, CGRect) -> Void)?
-  #if DEBUG
+  #if DEBUG || AURORA_PLAYGROUND
     @State private var scenario = RemovalPreviewScenario.success
   #endif
 
@@ -48,7 +48,7 @@ struct AuroraRemovalSheet: View {
     self.isSimulation = isSimulation
     self.simulationScenario = simulationScenario
     self.eraseTarget = eraseTarget
-    #if DEBUG
+    #if DEBUG || AURORA_PLAYGROUND
       if let simulationScenario, let selected = RemovalPreviewScenario(rawValue: simulationScenario)
       {
         _scenario = State(initialValue: selected)
@@ -61,7 +61,7 @@ struct AuroraRemovalSheet: View {
       initialValue: NSApp?.mainWindow.flatMap(RemovalSheetLayout.heightCap(for:)))
   }
 
-  #if DEBUG
+  #if DEBUG || AURORA_PLAYGROUND
     init(
       previewScenario: RemovalPreviewScenario, heightCap: CGFloat?,
       showsAccountFields: Bool = false, showsApproval: Bool = false,
@@ -124,7 +124,7 @@ struct AuroraRemovalSheet: View {
     .onDisappear { password = "" }
     .onChange(of: busy) { _, value in onBusyChanged(value) }
     .onChange(of: simulationScenario) { _, value in
-      #if DEBUG
+      #if DEBUG || AURORA_PLAYGROUND
         if !busy, let value, let selected = RemovalPreviewScenario(rawValue: value) {
           scenario = selected
           Task { await prepare() }
@@ -371,7 +371,7 @@ struct AuroraRemovalSheet: View {
     message =
       eraseTarget == nil
       ? "Checking for an existing Aurora installation…" : "Checking the partitions to erase…"
-    #if DEBUG
+    #if DEBUG || AURORA_PLAYGROUND
       if isSimulation {
         try? await Task.sleep(for: .milliseconds(350))
         if let eraseTarget {
@@ -496,7 +496,7 @@ struct AuroraRemovalSheet: View {
         : "Setting macOS as the startup disk, erasing Aurora, then giving its space back to macOS…"
     }
     defer { busy = false }
-    #if DEBUG
+    #if DEBUG || AURORA_PLAYGROUND
       if isSimulation {
         try? await Task.sleep(for: .seconds(2))
         if scenario == .disconnected {
@@ -646,7 +646,7 @@ private struct RemovalSheetHeightCapReader: NSViewRepresentable {
   }
 }
 
-#if DEBUG
+#if DEBUG || AURORA_PLAYGROUND
   enum RemovalPreviewScenario: String, CaseIterable {
     case success = "Complete removal"
     case asahi = "Older Linux installation"

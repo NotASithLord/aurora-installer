@@ -1,4 +1,4 @@
-#if DEBUG
+#if DEBUG || AURORA_PLAYGROUND
   import AppKit
   import AuroraAppleInstallerTrustCore
   import AuroraInstallerUXCore

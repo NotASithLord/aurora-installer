@@ -16,9 +16,15 @@ private final class InstallerApplicationDelegate: NSObject, NSApplicationDelegat
   }
 
   private var instanceLease: InstallerAppInstanceLease?
+  /// The running delegate, for the playground's relaunch.
+  static weak var current: InstallerApplicationDelegate?
+
+  /// Lets a new instance of the app start before this one has quit.
+  func releaseInstanceLease() { instanceLease = nil }
 
   func applicationWillFinishLaunching(_ notification: Notification) {
-    #if !DEBUG
+    Self.current = self
+    #if !DEBUG && !AURORA_PLAYGROUND
       if ProcessInfo.processInfo.arguments.contains("--simulate")
         || ProcessInfo.processInfo.arguments.contains(where: {
           $0.hasPrefix("--preview-screen=") || $0.hasPrefix("--render-flow=")
@@ -54,6 +60,7 @@ private final class InstallerApplicationDelegate: NSObject, NSApplicationDelegat
         $0.hasPrefix("--preview-screen=") || $0.hasPrefix("--render-flow=")
       })
       || Bundle.main.object(forInfoDictionaryKey: "AuroraPreviewOnly") as? Bool == true
+      || Playground.isSimulating
     if !simulated, let directory = InstallerLogFile.defaultDirectory() {
       store.persist(to: InstallerLogFile(directory: directory))
     }
@@ -181,13 +188,15 @@ struct AuroraAppleInstallerApp: App {
   /// Changed to read the profile's default channel again, after Developer
   /// mode is turned off while a developer-only channel was in use.
   @State private var channelCheck = UUID()
-  #if DEBUG
+  #if DEBUG || AURORA_PLAYGROUND
     @State private var simulation = SimulationControls()
   #endif
   @State private var generation = UUID()
 
   private var isSimulation: Bool {
-    #if DEBUG
+    #if AURORA_PLAYGROUND
+      return Playground.isSimulating
+    #elseif DEBUG
       return ProcessInfo.processInfo.arguments.contains("--simulate")
         || Bundle.main.object(forInfoDictionaryKey: "AuroraPreviewOnly") as? Bool == true
     #else
@@ -236,7 +245,7 @@ struct AuroraAppleInstallerApp: App {
 
   @ViewBuilder
   private var flowContent: some View {
-    #if DEBUG
+    #if DEBUG || AURORA_PLAYGROUND
       if isSimulation {
         SimulationDashboard(
           controls: simulation, selection: selection, onSessionAvailable: { liveSession = $0 },
@@ -350,6 +359,7 @@ struct AuroraAppleInstallerApp: App {
           eraseTarget: removalTarget)
       }
       .preferredColorScheme(previewColorScheme)
+      .playgroundBadge()
       .installerWindowStyle()
     }
     .defaultSize(width: 840, height: 680)
@@ -367,7 +377,7 @@ struct AuroraAppleInstallerApp: App {
           ])
         }
       }
-      #if DEBUG
+      #if DEBUG || AURORA_PLAYGROUND
         if isSimulation {
           CommandMenu("Simulation") {
             Picker("Hold Screen", selection: $simulation.heldScreen) {
@@ -489,7 +499,7 @@ struct AuroraAppleInstallerApp: App {
   }
 
   private var previewColorScheme: ColorScheme? {
-    #if DEBUG
+    #if DEBUG || AURORA_PLAYGROUND
       if CommandLine.arguments.contains(where: { $0.hasPrefix("--preview-screen=") }) {
         return CommandLine.arguments.contains("--preview-dark") ? .dark : .light
       }
@@ -499,7 +509,7 @@ struct AuroraAppleInstallerApp: App {
   }
 
   private var previewRemovalScenario: String? {
-    #if DEBUG
+    #if DEBUG || AURORA_PLAYGROUND
       if isSimulation { return simulation.removalScenario.rawValue }
     #endif
     return nil
@@ -613,5 +623,12 @@ struct AuroraAppleInstallerApp: App {
         generation = UUID()
       }
     )
+  }
+}
+
+extension Playground {
+  /// Gives up this instance's lease so the relaunched one can take it.
+  @MainActor static func releaseInstanceLease() {
+    InstallerApplicationDelegate.current?.releaseInstanceLease()
   }
 }
