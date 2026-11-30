@@ -5,10 +5,10 @@
 
   final class DistributionNoticeTests: XCTestCase {
     func testEveryDistributionSaysItIsNotFromItsUpstream() {
-      for distribution in AuroraDistribution.allCases {
+      for distribution in DistributionRegistry.all {
         let text = String(AuroraWelcomeView.notice(for: distribution).characters)
-        XCTAssertTrue(text.contains("not provided"), distribution.rawValue)
-        XCTAssertFalse(text.contains("]("), "markdown left unparsed for \(distribution.rawValue)")
+        XCTAssertTrue(text.contains("not provided"), distribution.id)
+        XCTAssertFalse(text.contains("]("), "markdown left unparsed for \(distribution.id)")
       }
     }
 
@@ -69,18 +69,20 @@
       XCTAssertEqual(AuroraDistribution.arch.title, "Aurora Alarm")
       XCTAssertEqual(AuroraDistribution.nixos.title, "Aurora NixOS")
       XCTAssertEqual(AuroraDistribution.debian.title, "Aurora, based on Debian testing")
-      XCTAssertEqual(AuroraDistribution.legacyTitles, ["Fedora Aurora Remix", "Aurora ALARM"])
+      XCTAssertEqual(
+        DistributionRegistry.all.flatMap(\.legacyTitles),
+        ["Fedora Aurora Remix", "Aurora ALARM", "Omarchy"])
     }
 
     func testTilesNameTheBaseWhileTheFullNameStaysForHeadersAndVoiceOver() {
       // The tile names only the base; the installation keeps its full name,
       // which the tile's accessibility label, the notice and the masthead use.
       XCTAssertEqual(
-        AuroraDistribution.installable.filter { $0 != .omarchy }.map(\.shortTitle),
+        DistributionRegistry.installable.filter { $0.distribution != .omarchy }.map(\.shortTitle),
         ["Fedora Remix", "Arch Linux ARM", "NixOS", "Debian"])
       XCTAssertEqual(AuroraDistribution.omarchy.shortTitle, "Omarchy")
-      for distribution in AuroraDistribution.allCases {
-        XCTAssertFalse(distribution.shortTitle.contains("Aurora"), distribution.rawValue)
+      for distribution in DistributionRegistry.all {
+        XCTAssertFalse(distribution.shortTitle.contains("Aurora"), distribution.id)
         XCTAssertEqual(
           AuroraWelcomeView.tileAccessibilityLabel(for: distribution), distribution.title)
       }

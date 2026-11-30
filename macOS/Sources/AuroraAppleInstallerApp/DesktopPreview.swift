@@ -2,17 +2,18 @@ import AppKit
 import AuroraAppleInstallerTrustCore
 import SwiftUI
 
-/// KDE Plasma and GNOME show their projects' own screenshots (CC BY 4.0 and
-/// CC BY-SA 4.0, credited in About Aurora Installer); the minimal shell is drawn.
+/// A desktop's screenshot when its descriptor names one (KDE Plasma and GNOME
+/// show their projects' own, CC BY 4.0 and CC BY-SA 4.0, credited in About
+/// Aurora Installer), else its drawn illustration.
 struct DesktopPreview: View {
-  let desktop: AuroraDesktop
+  let desktop: DesktopDescriptor
 
   var body: some View {
     Group {
-      switch desktop {
-      case .kde: screenshot("KDE-Desktop")
-      case .gnome: screenshot("GNOME-Desktop")
-      case .minimal, .hyprland: IllustratedDesktop(desktop: desktop)
+      if let name = desktop.screenshot {
+        screenshot(name)
+      } else {
+        IllustratedDesktop(illustration: desktop.illustration)
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -33,23 +34,23 @@ struct DesktopPreview: View {
           .clipped()
       }
     } else {
-      IllustratedDesktop(desktop: desktop)
+      IllustratedDesktop(illustration: desktop.illustration)
     }
   }
 }
 
 private struct IllustratedDesktop: View {
-  let desktop: AuroraDesktop
+  let illustration: DesktopIllustration
 
   var body: some View {
     Canvas { context, size in
       var context = context
       context.scaleBy(x: size.width / 320, y: size.height / 200)
-      switch desktop {
-      case .kde: drawPanelDesktop(in: &context)
-      case .gnome: drawTopBarDesktop(in: &context)
-      case .minimal: drawShell(in: &context)
-      case .hyprland: drawTilingDesktop(in: &context)
+      switch illustration {
+      case .panel: drawPanelDesktop(in: &context)
+      case .topBar: drawTopBarDesktop(in: &context)
+      case .shell: drawShell(in: &context)
+      case .tiling: drawTilingDesktop(in: &context)
       }
     }
     .aspectRatio(1.6, contentMode: .fit)

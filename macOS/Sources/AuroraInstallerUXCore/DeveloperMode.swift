@@ -96,14 +96,14 @@
     }
 
     /// Distributions that only Developer mode offers, because they have no
-    /// signed catalog for everyone yet. Aurora, based on Debian testing stays
-    /// here until its signed catalog is live in aurora-distributions; then
-    /// remove it and everyone sees it.
-    public static let developerOnlyDistributions: Set<AuroraDistribution> = [.debian]
+    /// signed catalog for everyone yet: descriptors with `.developerOnly`
+    /// availability.
+    public static let developerOnlyDistributions = Set(
+      DistributionRegistry.all.filter { $0.availability == .developerOnly }.map(\.distribution))
 
     /// The distributions the chooser shows.
-    public static func distributions(isOn: Bool) -> [AuroraDistribution] {
-      AuroraDistribution.installable.filter { isOn || !developerOnlyDistributions.contains($0) }
+    public static func distributions(isOn: Bool) -> [DistributionDescriptor] {
+      DistributionRegistry.installable.filter { isOn || $0.availability != .developerOnly }
     }
 
     /// The selection to show when Developer mode is turned off: a

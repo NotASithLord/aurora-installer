@@ -13,7 +13,7 @@
     private static let sizes = [CGSize(width: 800, height: 580), CGSize(width: 840, height: 680)]
     /// Today's four, plus Omarchy, plus repeats to stand in for SteamOS and
     /// later distributions. Repeats share a name, which is all layout needs.
-    private static let lists: [[AuroraDistribution]] = [
+    private static let lists: [[DistributionDescriptor]] = [
       [.fedora, .arch, .nixos, .debian],
       [.fedora, .arch, .nixos, .debian, .omarchy],
       [.fedora, .arch, .nixos, .debian, .omarchy, .fedora, .arch, .nixos],
@@ -26,7 +26,8 @@
       var bounds: CGRect { view.bounds }
 
       init(
-        size: CGSize, distributions: [AuroraDistribution], selection: AuroraInstallationSelection
+        size: CGSize, distributions: [DistributionDescriptor],
+        selection: AuroraInstallationSelection
       ) {
         window = NSWindow(
           contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless],
@@ -57,7 +58,7 @@
     }
 
     private func host(
-      _ size: CGSize, _ distributions: [AuroraDistribution],
+      _ size: CGSize, _ distributions: [DistributionDescriptor],
       selection: AuroraInstallationSelection = AuroraInstallationSelection()
     ) -> Hosted {
       Hosted(size: size, distributions: distributions, selection: selection)
@@ -95,23 +96,28 @@
     func testEveryTileTitleFitsItsTileWithoutTruncation() throws {
       // Body text in the medium weight, as InstallerTheme.label sets it.
       let font = NSFont.systemFont(ofSize: NSFont.systemFontSize, weight: .medium)
-      for distribution in AuroraDistribution.allCases {
+      for distribution in DistributionRegistry.all {
         let width = (distribution.shortTitle as NSString).size(withAttributes: [.font: font]).width
         XCTAssertLessThanOrEqual(width, Layout.tileTextWidth, distribution.shortTitle)
       }
       for size in Self.sizes {
-        let list = Self.lists[2]
-        let hosted = host(size, list)
-        defer { hosted.window.close() }
-        for index in list.indices {
-          let tile = try XCTUnwrap(hosted.frames["tile-\(index)"])
-          // The title is laid out at its ideal width, so it can only fit or
-          // overflow the tile, never be cut short.
-          let title = try XCTUnwrap(hosted.frames["tile-title-\(index)"])
-          XCTAssertTrue(
-            tile.insetBy(dx: Space.s - 0.5, dy: 0).contains(title),
-            "\(list[index].shortTitle) \(title) outside \(tile) at \(size)")
+        for list in Self.lists[2...] {
+          try assertTitlesFit(list, at: size)
         }
+      }
+    }
+
+    private func assertTitlesFit(_ list: [DistributionDescriptor], at size: CGSize) throws {
+      let hosted = host(size, list)
+      defer { hosted.window.close() }
+      for index in list.indices {
+        let tile = try XCTUnwrap(hosted.frames["tile-\(index)"])
+        // The title is laid out at its ideal width, so it can only fit or
+        // overflow the tile, never be cut short.
+        let title = try XCTUnwrap(hosted.frames["tile-title-\(index)"])
+        XCTAssertTrue(
+          tile.insetBy(dx: Space.s - 0.5, dy: 0).contains(title),
+          "\(list[index].shortTitle) \(title) outside \(tile) at \(size)")
       }
     }
 
@@ -119,10 +125,9 @@
       for size in Self.sizes {
         for list in Self.lists {
           for distribution in Set(list) {
-            let hosted = host(
-              size, list, selection: AuroraInstallationSelection(distribution: distribution))
+            let hosted = host(size, list, selection: AuroraInstallationSelection(distribution))
             defer { hosted.window.close() }
-            let label = "\(distribution) of \(list.count) at \(size)"
+            let label = "\(distribution.id) of \(list.count) at \(size)"
             let continueButton = try XCTUnwrap(hosted.frames["continue"], label)
             let notice = try XCTUnwrap(hosted.frames["notice"], label)
             let choices = try XCTUnwrap(hosted.frames["choices"], label)
@@ -150,8 +155,7 @@
 
     func testOneDesktopIsARowNotALoneCard() throws {
       let hosted = host(
-        Self.sizes[0], Self.lists[1], selection: AuroraInstallationSelection(distribution: .omarchy)
-      )
+        Self.sizes[0], Self.lists[1], selection: AuroraInstallationSelection(.omarchy))
       defer { hosted.window.close() }
       let row = try XCTUnwrap(hosted.frames["desktop-only"])
       XCTAssertLessThan(row.height, Layout.tileHeight)
@@ -162,8 +166,8 @@
       for size in Self.sizes {
         let hosted = host(size, Self.lists[0])
         defer { hosted.window.close() }
-        let cards = try AuroraDistribution.fedora.availableDesktops.map {
-          try XCTUnwrap(hosted.frames["desktop-\($0.rawValue)"], "\($0) at \(size)")
+        let cards = try DistributionDescriptor.fedora.desktops.map {
+          try XCTUnwrap(hosted.frames["desktop-\($0.desktop)"], "\($0.desktop) at \(size)")
         }
         for card in cards {
           XCTAssertEqual(card.size.width, cards[0].size.width, accuracy: 0.5)
