@@ -11,12 +11,14 @@
 
     /// The window's minimum and default content sizes.
     private static let sizes = [CGSize(width: 800, height: 580), CGSize(width: 840, height: 680)]
-    /// Today's four, plus Omarchy, plus repeats to stand in for SteamOS and
-    /// later distributions. Repeats share a name, which is all layout needs.
-    private static let lists: [[AuroraDistribution]] = [
+    /// Today's four, plus Omarchy, plus repeats to stand in for later
+    /// distributions, plus the test-only SteamOS and Omarchy Next. Repeats
+    /// share a name, which is all layout needs.
+    private static let lists: [[DistributionDescriptor]] = [
       [.fedora, .arch, .nixos, .debian],
       [.fedora, .arch, .nixos, .debian, .omarchy],
       [.fedora, .arch, .nixos, .debian, .omarchy, .fedora, .arch, .nixos],
+      DistributionFixtures.registry,
     ]
 
     @MainActor private final class Hosted {
@@ -26,7 +28,8 @@
       var bounds: CGRect { view.bounds }
 
       init(
-        size: CGSize, distributions: [AuroraDistribution], selection: AuroraInstallationSelection
+        size: CGSize, distributions: [DistributionDescriptor],
+        selection: AuroraInstallationSelection
       ) {
         window = NSWindow(
           contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless],
@@ -57,7 +60,7 @@
     }
 
     private func host(
-      _ size: CGSize, _ distributions: [AuroraDistribution],
+      _ size: CGSize, _ distributions: [DistributionDescriptor],
       selection: AuroraInstallationSelection = AuroraInstallationSelection()
     ) -> Hosted {
       Hosted(size: size, distributions: distributions, selection: selection)
@@ -95,23 +98,28 @@
     func testEveryTileTitleFitsItsTileWithoutTruncation() throws {
       // Body text in the medium weight, as InstallerTheme.label sets it.
       let font = NSFont.systemFont(ofSize: NSFont.systemFontSize, weight: .medium)
-      for distribution in AuroraDistribution.allCases {
+      for distribution in DistributionRegistry.all + DistributionFixtures.registry {
         let width = (distribution.shortTitle as NSString).size(withAttributes: [.font: font]).width
         XCTAssertLessThanOrEqual(width, Layout.tileTextWidth, distribution.shortTitle)
       }
       for size in Self.sizes {
-        let list = Self.lists[2]
-        let hosted = host(size, list)
-        defer { hosted.window.close() }
-        for index in list.indices {
-          let tile = try XCTUnwrap(hosted.frames["tile-\(index)"])
-          // The title is laid out at its ideal width, so it can only fit or
-          // overflow the tile, never be cut short.
-          let title = try XCTUnwrap(hosted.frames["tile-title-\(index)"])
-          XCTAssertTrue(
-            tile.insetBy(dx: Space.s - 0.5, dy: 0).contains(title),
-            "\(list[index].shortTitle) \(title) outside \(tile) at \(size)")
+        for list in Self.lists[2...] {
+          try assertTitlesFit(list, at: size)
         }
+      }
+    }
+
+    private func assertTitlesFit(_ list: [DistributionDescriptor], at size: CGSize) throws {
+      let hosted = host(size, list)
+      defer { hosted.window.close() }
+      for index in list.indices {
+        let tile = try XCTUnwrap(hosted.frames["tile-\(index)"])
+        // The title is laid out at its ideal width, so it can only fit or
+        // overflow the tile, never be cut short.
+        let title = try XCTUnwrap(hosted.frames["tile-title-\(index)"])
+        XCTAssertTrue(
+          tile.insetBy(dx: Space.s - 0.5, dy: 0).contains(title),
+          "\(list[index].shortTitle) \(title) outside \(tile) at \(size)")
       }
     }
 
@@ -119,10 +127,9 @@
       for size in Self.sizes {
         for list in Self.lists {
           for distribution in Set(list) {
-            let hosted = host(
-              size, list, selection: AuroraInstallationSelection(distribution: distribution))
+            let hosted = host(size, list, selection: AuroraInstallationSelection(distribution))
             defer { hosted.window.close() }
-            let label = "\(distribution) of \(list.count) at \(size)"
+            let label = "\(distribution.id) of \(list.count) at \(size)"
             let continueButton = try XCTUnwrap(hosted.frames["continue"], label)
             let notice = try XCTUnwrap(hosted.frames["notice"], label)
             let choices = try XCTUnwrap(hosted.frames["choices"], label)
@@ -150,8 +157,7 @@
 
     func testOneDesktopIsARowNotALoneCard() throws {
       let hosted = host(
-        Self.sizes[0], Self.lists[1], selection: AuroraInstallationSelection(distribution: .omarchy)
-      )
+        Self.sizes[0], Self.lists[1], selection: AuroraInstallationSelection(.omarchy))
       defer { hosted.window.close() }
       let row = try XCTUnwrap(hosted.frames["desktop-only"])
       XCTAssertLessThan(row.height, Layout.tileHeight)
@@ -162,14 +168,65 @@
       for size in Self.sizes {
         let hosted = host(size, Self.lists[0])
         defer { hosted.window.close() }
-        let cards = try AuroraDistribution.fedora.availableDesktops.map {
-          try XCTUnwrap(hosted.frames["desktop-\($0.rawValue)"], "\($0) at \(size)")
+        let cards = try DistributionDescriptor.fedora.desktops.map {
+          try XCTUnwrap(hosted.frames["desktop-\($0.desktop)"], "\($0.desktop) at \(size)")
         }
         for card in cards {
           XCTAssertEqual(card.size.width, cards[0].size.width, accuracy: 0.5)
           XCTAssertEqual(card.size.height, cards[0].size.height, accuracy: 0.5)
         }
       }
+    }
+
+    /// SteamOS and Omarchy Next exist only as test data, yet the unchanged
+    /// chooser shows them: six equal tiles in rows of four and two, Game Mode
+    /// as a single desktop row, and Omarchy Next's two desktops as cards,
+    /// one of them a desktop no registered distribution offers.
+    func testATestOnlyRegistryRendersWithoutViewChanges() throws {
+      let list = DistributionFixtures.registry
+      let steamOS = DistributionFixtures.steamOS
+      let omarchyNext = DistributionFixtures.omarchyNext
+      for size in Self.sizes {
+        let hosted = host(size, list, selection: AuroraInstallationSelection(steamOS))
+        defer { hosted.window.close() }
+        let tiles = try list.indices.map { try XCTUnwrap(hosted.frames["tile-\($0)"]) }
+        XCTAssertEqual(Set(tiles.map(\.size.width)).count, 1, "\(size)")
+        XCTAssertEqual(Set(tiles[..<4].map { $0.minY.rounded() }).count, 1, "\(size)")
+        XCTAssertEqual(tiles[4].minY.rounded(), tiles[5].minY.rounded(), "\(size)")
+        XCTAssertGreaterThan(tiles[4].minY, tiles[0].maxY, "\(size)")
+        XCTAssertEqual(tiles[4].minX, tiles[0].minX, accuracy: 0.5, "\(size)")
+        XCTAssertNotNil(hosted.frames["desktop-only"], "\(size): Game Mode is one row")
+        XCTAssertNil(hosted.frames["desktop-gamemode"], "\(size)")
+        XCTAssertNotNil(hosted.frames["notice"], "\(size)")
+
+        let next = host(size, list, selection: AuroraInstallationSelection(omarchyNext))
+        defer { next.window.close() }
+        let cards = try ["hyprland", "niri"].map {
+          try XCTUnwrap(next.frames["desktop-\($0)"], "\($0) at \(size)")
+        }
+        XCTAssertEqual(cards[0].width, cards[1].width, accuracy: 0.5, "\(size)")
+        XCTAssertEqual(cards[0].height, cards[1].height, accuracy: 0.5, "\(size)")
+        XCTAssertNil(next.frames["desktop-only"], "\(size)")
+      }
+      // The selection, profile ids, notice and VoiceOver come from the data.
+      var selection = AuroraInstallationSelection(steamOS)
+      XCTAssertEqual(selection.profileID, "steamos-gamemode")
+      selection.select(omarchyNext)
+      XCTAssertEqual(selection.profileID, "omarchynext-hyprland")
+      selection.desktop = AuroraDesktop(id: "niri")
+      selection.select(.fedora)
+      XCTAssertEqual(selection.profileID, "fedora-gnome")
+      XCTAssertEqual(omarchyNext.profileIDs, ["omarchynext-hyprland", "omarchynext-niri"])
+      XCTAssertEqual(
+        AuroraWelcomeView.notice(for: omarchyNext).runs.compactMap(\.link),
+        [URL(string: "https://omarchy.org/")!])
+      XCTAssertEqual(AuroraWelcomeView.tileAccessibilityLabel(for: steamOS), "SteamOS, Unofficial")
+      XCTAssertEqual(AuroraWelcomeView.tileAccessibilityValue(for: steamOS), "SteamOS for Aurora")
+      // Nothing leaks into what this build ships or installs.
+      XCTAssertFalse(DistributionRegistry.all.contains(steamOS))
+      XCTAssertFalse(AuroraInstallationSelection.allProfileIDs.contains("steamos-gamemode"))
+      XCTAssertThrowsError(
+        try AuroraInstallationSelection(steamOS).requireMatchingProfile("steamos-gamemode"))
     }
   }
 #endif

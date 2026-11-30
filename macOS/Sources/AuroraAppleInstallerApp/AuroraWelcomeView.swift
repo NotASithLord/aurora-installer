@@ -24,7 +24,7 @@ struct AuroraWelcomeView: View {
   var device: MacHeaderDisplay
   var channel: ReleaseChannel?
   /// Developer mode may add distributions that aren't ready for everyone.
-  var distributions: [AuroraDistribution]
+  var distributions: [DistributionDescriptor]
   var onContinue: () -> Void
   /// Reports laid-out frames by identifier, for layout tests.
   private var onLayoutFrame: ((String, CGRect) -> Void)?
@@ -35,7 +35,7 @@ struct AuroraWelcomeView: View {
   init(
     selection: Binding<AuroraInstallationSelection>, device: MacHeaderDisplay = .unknown,
     channel: ReleaseChannel? = nil,
-    distributions: [AuroraDistribution] = AuroraDistribution.installable,
+    distributions: [DistributionDescriptor] = DistributionRegistry.installable,
     onContinue: @escaping () -> Void, onLayoutFrame: ((String, CGRect) -> Void)? = nil
   ) {
     self._selection = selection
@@ -47,6 +47,13 @@ struct AuroraWelcomeView: View {
   }
 
   private typealias Layout = DistributionChooserLayout
+
+  /// The selected distribution's data: from the shown list, else the
+  /// registry.
+  private var selectedDistribution: DistributionDescriptor? {
+    distributions.first { $0.distribution == selection.distribution }
+      ?? selection.distribution.descriptor
+  }
 
   var body: some View {
     VStack(spacing: 0) {
@@ -74,7 +81,7 @@ struct AuroraWelcomeView: View {
       .layoutPriority(1)
       .chooserFrame("choices", to: onLayoutFrame)
       // The notice and Continue never scroll away.
-      Text(Self.notice(for: selection.distribution))
+      Text(selectedDistribution.map { Self.notice(for: $0) } ?? AttributedString())
         .font(InstallerTheme.caption).foregroundStyle(.secondary)
         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         .inPageColumn(alignment: .center).padding(.top, Space.s)
@@ -97,7 +104,7 @@ struct AuroraWelcomeView: View {
     VStack(alignment: .leading, spacing: Space.s) {
       sectionTitle("Distribution")
       distributionGrid
-      if selection.distribution.supportsDesktop {
+      if selectedDistribution?.supportsDesktop == true {
         sectionTitle("Desktop").padding(.top, Space.m)
         desktopChoice
       }
@@ -132,22 +139,24 @@ struct AuroraWelcomeView: View {
         case .down: Layout.tilesPerRow
         @unknown default: 0
         }
-      let current = focusedTile ?? distributions.firstIndex(of: selection.distribution) ?? 0
+      let current =
+        focusedTile
+        ?? distributions.firstIndex(where: { $0.distribution == selection.distribution }) ?? 0
       let next = current + step
       guard step != 0, distributions.indices.contains(next) else { return }
-      selection.selectDistribution(distributions[next])
+      selection.select(distributions[next])
       focusedTile = next
     }
     .accessibilityElement(children: .contain)
     .accessibilityLabel("Distribution")
   }
 
-  private func distributionTile(_ distribution: AuroraDistribution, index: Int) -> some View {
+  private func distributionTile(_ distribution: DistributionDescriptor, index: Int) -> some View {
     SelectionCard(
-      selected: selection.distribution == distribution,
+      selected: selection.distribution == distribution.distribution,
       label: Self.tileAccessibilityLabel(for: distribution)
     ) {
-      selection.selectDistribution(distribution)
+      selection.select(distribution)
     } content: {
       VStack(spacing: Space.xs) {
         DistributionMonogram(distribution: distribution)
@@ -165,24 +174,35 @@ struct AuroraWelcomeView: View {
       .padding(.horizontal, Space.s)
       .frame(width: Layout.tileWidth, height: Layout.tileHeight)
     }
+    .accessibilityValue(Self.tileAccessibilityValue(for: distribution))
     .focused($focusedTile, equals: index)
     .chooserFrame("tile-\(index)", to: onLayoutFrame)
   }
 
-  /// VoiceOver reads the installation's full name, not the tile's short one.
-  nonisolated static func tileAccessibilityLabel(for distribution: AuroraDistribution) -> String {
+  /// VoiceOver's label starts with the name the tile shows, so voice control
+  /// matches what is on screen.
+  nonisolated static func tileAccessibilityLabel(for distribution: DistributionDescriptor)
+    -> String
+  {
+    [distribution.shortTitle, distribution.tileSubtitle].compactMap { $0 }.joined(separator: ", ")
+  }
+
+  /// The installation's full name, read after the tile's name.
+  nonisolated static func tileAccessibilityValue(for distribution: DistributionDescriptor)
+    -> String
+  {
     distribution.title
   }
 
   @ViewBuilder private var desktopChoice: some View {
-    let desktops = selection.distribution.availableDesktops
+    let desktops = selectedDistribution?.desktops ?? []
     if desktops.count == 1, let desktop = desktops.first {
       // Nothing to choose: one row names the desktop instead of a lone card.
       HStack(spacing: Space.s) {
         Image(systemName: "macwindow").foregroundStyle(.secondary)
           .accessibilityHidden(true)
         Text(desktop.title).font(InstallerTheme.label)
-        Text(desktopDescription(desktop)).font(InstallerTheme.caption)
+        Text(desktop.blurb).font(InstallerTheme.caption)
           .foregroundStyle(.secondary)
       }
       .lineLimit(1)
@@ -198,25 +218,25 @@ struct AuroraWelcomeView: View {
       ) {
         ForEach(desktops) { desktop in
           SelectionCard(
-            selected: selection.desktop == desktop,
-            label: desktop.title + ", " + desktopDescription(desktop)
+            selected: selection.desktop == desktop.desktop,
+            label: desktop.title + ", " + desktop.blurb
           ) {
-            selection.desktop = desktop
+            selection.desktop = desktop.desktop
           } content: {
             VStack(alignment: .leading, spacing: Space.s) {
               DesktopPreview(desktop: desktop).clipShape(RoundedRectangle(cornerRadius: 9))
               Text(desktop.title).font(InstallerTheme.label).lineLimit(1)
-              Text(desktopDescription(desktop)).font(InstallerTheme.caption)
+              Text(desktop.blurb).font(InstallerTheme.caption)
                 .foregroundStyle(.secondary).lineLimit(1)
             }.padding(Space.m).frame(maxWidth: .infinity, alignment: .leading)
           }
-          .focused($focusedDesktop, equals: desktop)
-          .chooserFrame("desktop-\(desktop.rawValue)", to: onLayoutFrame)
+          .focused($focusedDesktop, equals: desktop.desktop)
+          .chooserFrame("desktop-\(desktop.desktop.rawValue)", to: onLayoutFrame)
         }
       }
       .onMoveCommand { direction in
-        guard let current = desktops.firstIndex(of: focusedDesktop ?? selection.desktop)
-        else { return }
+        let focused = focusedDesktop ?? selection.desktop
+        guard let current = desktops.firstIndex(where: { $0.desktop == focused }) else { return }
         let next =
           switch direction {
           case .left: current - 1
@@ -224,52 +244,22 @@ struct AuroraWelcomeView: View {
           default: current
           }
         guard next != current, desktops.indices.contains(next) else { return }
-        selection.desktop = desktops[next]
-        focusedDesktop = desktops[next]
+        selection.desktop = desktops[next].desktop
+        focusedDesktop = desktops[next].desktop
       }
       .accessibilityElement(children: .contain)
       .accessibilityLabel("Desktop")
     }
   }
 
-  /// What each distribution's trademark terms ask a modified release to say.
-  static func noticeMarkdown(for distribution: AuroraDistribution) -> String {
-    switch distribution {
-    case .fedora:
-      "Aurora Fedora Remix contains modified Fedora® software and is not provided or supported "
-        + "by the Fedora Project. Official Fedora is available at "
-        + "[fedoraproject.org](https://fedoraproject.org/). Fedora is a registered trademark of "
-        + "Red Hat, Inc., or its subsidiaries in the United States and other countries."
-    case .arch:
-      "Aurora Alarm is based on Arch Linux ARM and is not provided or endorsed by the "
-        + "Arch Linux or Arch Linux ARM projects."
-    case .nixos:
-      "Aurora NixOS is based on NixOS and is not provided or endorsed by the NixOS project."
-    case .omarchy:
-      "Omarchy Aurora combines Omarchy with Aurora's Arch Linux ARM hardware stack and is not "
-        + "provided or endorsed by the Omarchy project."
-    case .debian:
-      "Aurora, based on Debian testing, is not provided or endorsed by the Debian project. "
-        + "Debian is a registered trademark owned by Software in the Public Interest, Inc."
-    }
-  }
-
-  static func notice(for distribution: AuroraDistribution) -> AttributedString {
-    let markdown = noticeMarkdown(for: distribution)
+  /// The distribution's trademark notice, with its markdown links live.
+  static func notice(for distribution: DistributionDescriptor) -> AttributedString {
+    let markdown = distribution.noticeMarkdown
     return (try? AttributedString(markdown: markdown)) ?? AttributedString(markdown)
   }
 
   private func sectionTitle(_ text: String) -> some View {
     Text(text).font(InstallerTheme.sectionLabel).foregroundStyle(.secondary)
-  }
-
-  private func desktopDescription(_ desktop: AuroraDesktop) -> String {
-    switch desktop {
-    case .kde: "Familiar and customizable"
-    case .gnome: "Clean and focused"
-    case .minimal: "Lightweight shell"
-    case .hyprland: "Omarchy’s tiling desktop"
-    }
   }
 }
 
@@ -338,10 +328,10 @@ private struct SelectionCardChrome<Content: View>: View {
 /// Fedora logo is not licensed to remixes, and the others need permission or
 /// have no published terms for a third party's picker.
 private struct DistributionMonogram: View {
-  let distribution: AuroraDistribution
+  let distribution: DistributionDescriptor
 
   var body: some View {
-    Text(String(distribution.shortTitle.prefix(1)))
+    Text(distribution.monogram)
       .font(.system(.title3, design: .rounded).weight(.semibold))
       .foregroundStyle(.secondary)
       .frame(
