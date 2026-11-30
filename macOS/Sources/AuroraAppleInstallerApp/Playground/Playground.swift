@@ -18,13 +18,23 @@ enum Playground {
     #endif
   }
 
-  /// This launch runs the simulation.
-  static var isSimulating: Bool {
-    isAvailable && !ProcessInfo.processInfo.arguments.contains(liveArgument)
+  /// A preview bundle (`AuroraPreviewOnly`, Packaging/build-aurora-preview.sh)
+  /// is ad-hoc signed and never runs on the real disk.
+  static var isPreviewOnly: Bool {
+    Bundle.main.object(forInfoDictionaryKey: "AuroraPreviewOnly") as? Bool == true
   }
+
+  /// This launch runs the simulation. A preview bundle always does.
+  static var isSimulating: Bool {
+    isAvailable && (isPreviewOnly || !ProcessInfo.processInfo.arguments.contains(liveArgument))
+  }
+
+  /// Use Real Disk… is offered only by a signed playground build.
+  static var offersRealDisk: Bool { isSimulating && !isPreviewOnly }
 
   /// Opens a new instance of this app on the real disk and ends this one.
   @MainActor static func relaunchLive() {
+    guard offersRealDisk else { return }
     let configuration = NSWorkspace.OpenConfiguration()
     configuration.arguments = [liveArgument]
     configuration.createsNewApplicationInstance = true
@@ -50,8 +60,10 @@ struct PlaygroundBadge: View {
         .foregroundStyle(flavour.palette.onAccent.color)
         .padding(.horizontal, Space.s).padding(.vertical, 3)
         .background(Capsule().fill(flavour.palette.accent.color))
-      Button("Use Real Disk…") { confirming = true }
-        .buttonStyle(InstallerLinkButtonStyle())
+      if Playground.offersRealDisk {
+        Button("Use Real Disk…") { confirming = true }
+          .buttonStyle(InstallerLinkButtonStyle())
+      }
     }
     .confirmationDialog(
       "Use the real disk?", isPresented: $confirming, titleVisibility: .visible
