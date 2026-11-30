@@ -1,5 +1,6 @@
 import AppKit
 import AuroraAppleInstallerTrustCore
+import AuroraInstallerUXCore
 import SwiftUI
 
 /// The chooser's fixed geometry. The page column is 640 points wide at every
@@ -57,7 +58,10 @@ struct AuroraWelcomeView: View {
   @Environment(\.installerFlavour) private var flavour
   /// The full list instead of the hero card.
   @State private var showsAll = false
-  @State private var toast: String?
+  /// The Arch Linux ARM egg's toast and its click count.
+  @State private var egg: String?
+  @State private var archTaps = RepeatTapCounter(
+    needed: InstallerEasterEgg.archClicks, window: InstallerEasterEgg.archWindow)
 
   /// The hero card's entry, when the flavour features one on offer here.
   private var featured: DistributionDescriptor? { flavour.featured(in: distributions) }
@@ -128,7 +132,7 @@ struct AuroraWelcomeView: View {
         .keyboardShortcut(.defaultAction)
         .chooserFrame("continue", to: onLayoutFrame)
     }
-    .installerToast($toast)
+    .installerEggToast($egg)
     .coordinateSpace(.named(Layout.coordinateSpace))
     .onAppear {
       // The hero is preselected by the app; coming back with another
@@ -141,10 +145,21 @@ struct AuroraWelcomeView: View {
     }
   }
 
-  /// Every pick goes through here, for the one Easter egg.
+  /// Every pick goes through here.
   private func select(_ distribution: DistributionDescriptor) {
     selection.select(distribution)
-    if distribution.targetID == "arch" { toast = "I use Arch, btw." }
+  }
+
+  /// A click on a tile. Selecting Arch Linux ARM shows nothing; three more
+  /// clicks on it while it is selected show the hidden "I use Arch, btw."
+  private func tapTile(_ distribution: DistributionDescriptor) {
+    let wasSelected = selection.distribution == distribution.distribution
+    select(distribution)
+    guard wasSelected, distribution.targetID == InstallerEasterEgg.archTargetID else {
+      archTaps.reset()
+      return
+    }
+    if archTaps.tap() { egg = PlainLanguage.easterEggArch }
   }
 
   // MARK: Hero
@@ -245,7 +260,7 @@ struct AuroraWelcomeView: View {
       selected: selection.distribution == distribution.distribution,
       label: Self.tileAccessibilityLabel(for: distribution)
     ) {
-      select(distribution)
+      tapTile(distribution)
     } content: {
       VStack(spacing: Space.xs) {
         DistributionMonogram(distribution: distribution)
