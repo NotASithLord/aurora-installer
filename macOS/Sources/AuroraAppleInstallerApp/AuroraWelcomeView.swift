@@ -156,7 +156,7 @@ struct BrandImage: View {
   let name: String
   init(_ name: String) { self.name = name }
   var body: some View {
-    if let url = Bundle.main.url(forResource: name, withExtension: "png"),
+    if let url = InstallerResources.png(name),
       let image = NSImage(contentsOf: url)
     {
       Image(nsImage: image).resizable().interpolation(.high).scaledToFit()
