@@ -11,12 +11,14 @@
 
     /// The window's minimum and default content sizes.
     private static let sizes = [CGSize(width: 800, height: 580), CGSize(width: 840, height: 680)]
-    /// Today's four, plus Omarchy, plus repeats to stand in for SteamOS and
-    /// later distributions. Repeats share a name, which is all layout needs.
+    /// Today's four, plus Omarchy, plus repeats to stand in for later
+    /// distributions, plus the test-only SteamOS and Omarchy Next. Repeats
+    /// share a name, which is all layout needs.
     private static let lists: [[DistributionDescriptor]] = [
       [.fedora, .arch, .nixos, .debian],
       [.fedora, .arch, .nixos, .debian, .omarchy],
       [.fedora, .arch, .nixos, .debian, .omarchy, .fedora, .arch, .nixos],
+      DistributionFixtures.registry,
     ]
 
     @MainActor private final class Hosted {
@@ -96,7 +98,7 @@
     func testEveryTileTitleFitsItsTileWithoutTruncation() throws {
       // Body text in the medium weight, as InstallerTheme.label sets it.
       let font = NSFont.systemFont(ofSize: NSFont.systemFontSize, weight: .medium)
-      for distribution in DistributionRegistry.all {
+      for distribution in DistributionRegistry.all + DistributionFixtures.registry {
         let width = (distribution.shortTitle as NSString).size(withAttributes: [.font: font]).width
         XCTAssertLessThanOrEqual(width, Layout.tileTextWidth, distribution.shortTitle)
       }
@@ -174,6 +176,57 @@
           XCTAssertEqual(card.size.height, cards[0].size.height, accuracy: 0.5)
         }
       }
+    }
+
+    /// SteamOS and Omarchy Next exist only as test data, yet the unchanged
+    /// chooser shows them: six equal tiles in rows of four and two, Game Mode
+    /// as a single desktop row, and Omarchy Next's two desktops as cards,
+    /// one of them a desktop no registered distribution offers.
+    func testATestOnlyRegistryRendersWithoutViewChanges() throws {
+      let list = DistributionFixtures.registry
+      let steamOS = DistributionFixtures.steamOS
+      let omarchyNext = DistributionFixtures.omarchyNext
+      for size in Self.sizes {
+        let hosted = host(size, list, selection: AuroraInstallationSelection(steamOS))
+        defer { hosted.window.close() }
+        let tiles = try list.indices.map { try XCTUnwrap(hosted.frames["tile-\($0)"]) }
+        XCTAssertEqual(Set(tiles.map(\.size.width)).count, 1, "\(size)")
+        XCTAssertEqual(Set(tiles[..<4].map { $0.minY.rounded() }).count, 1, "\(size)")
+        XCTAssertEqual(tiles[4].minY.rounded(), tiles[5].minY.rounded(), "\(size)")
+        XCTAssertGreaterThan(tiles[4].minY, tiles[0].maxY, "\(size)")
+        XCTAssertEqual(tiles[4].minX, tiles[0].minX, accuracy: 0.5, "\(size)")
+        XCTAssertNotNil(hosted.frames["desktop-only"], "\(size): Game Mode is one row")
+        XCTAssertNil(hosted.frames["desktop-gamemode"], "\(size)")
+        XCTAssertNotNil(hosted.frames["notice"], "\(size)")
+
+        let next = host(size, list, selection: AuroraInstallationSelection(omarchyNext))
+        defer { next.window.close() }
+        let cards = try ["hyprland", "niri"].map {
+          try XCTUnwrap(next.frames["desktop-\($0)"], "\($0) at \(size)")
+        }
+        XCTAssertEqual(cards[0].width, cards[1].width, accuracy: 0.5, "\(size)")
+        XCTAssertEqual(cards[0].height, cards[1].height, accuracy: 0.5, "\(size)")
+        XCTAssertNil(next.frames["desktop-only"], "\(size)")
+      }
+      // The selection, profile ids, notice and VoiceOver come from the data.
+      var selection = AuroraInstallationSelection(steamOS)
+      XCTAssertEqual(selection.profileID, "steamos-gamemode")
+      selection.select(omarchyNext)
+      XCTAssertEqual(selection.profileID, "omarchynext-hyprland")
+      selection.desktop = AuroraDesktop(id: "niri")
+      selection.select(.fedora)
+      XCTAssertEqual(selection.profileID, "fedora-gnome")
+      XCTAssertEqual(omarchyNext.profileIDs, ["omarchynext-hyprland", "omarchynext-niri"])
+      XCTAssertEqual(
+        AuroraWelcomeView.notice(for: omarchyNext).runs.compactMap(\.link),
+        [URL(string: "https://omarchy.org/")!])
+      XCTAssertEqual(AuroraWelcomeView.tileAccessibilityLabel(for: steamOS), "SteamOS, Unofficial")
+      XCTAssertEqual(AuroraWelcomeView.tileAccessibilityValue(for: steamOS), "SteamOS for Aurora")
+      // Nothing leaks into what this build ships or installs.
+      XCTAssertFalse(DistributionRegistry.all.contains(steamOS))
+      XCTAssertFalse(AuroraInstallationSelection.allProfileIDs.contains("steamos-gamemode"))
+      XCTAssertThrowsError(
+        try AuroraInstallationSelection(steamOS).requireMatchingProfile("steamos-gamemode"))
     }
   }
 #endif
