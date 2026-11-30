@@ -28,7 +28,6 @@ struct AuroraWelcomeView: View {
   var onContinue: () -> Void
   /// Reports laid-out frames by identifier, for layout tests.
   private var onLayoutFrame: ((String, CGRect) -> Void)?
-  @State private var contentHeight: CGFloat = .infinity
   @FocusState private var focusedTile: Int?
   @FocusState private var focusedDesktop: AuroraDesktop?
 
@@ -55,57 +54,120 @@ struct AuroraWelcomeView: View {
       ?? selection.distribution.descriptor
   }
 
+  @Environment(\.installerFlavour) private var flavour
+  /// The full list instead of the hero card.
+  @State private var showsAll = false
+  @State private var toast: String?
+
+  /// The hero card's entry, when the flavour features one on offer here.
+  private var featured: DistributionDescriptor? { flavour.featured(in: distributions) }
+  private var showsHero: Bool { featured != nil && !showsAll }
+
   var body: some View {
-    VStack(spacing: 0) {
-      // The same column as every other page: the logo's left edge to the
-      // device identity's right edge.
-      InstallerMasthead(device: device, channel: channel).inPageColumn().padding(.top, Space.l)
-      Text("Choose what to install")
-        .font(InstallerTheme.title)
-        .inPageColumn().padding(.top, Space.xl)
-      // The choices take their own height and scroll only when the window is
-      // too short for them, so no blank band opens above the notice.
-      ScrollView(.vertical) {
-        choices
-          .inPageColumn()
-          .padding(.vertical, Space.m)
-          .fixedSize(horizontal: false, vertical: true)
-          .onGeometryChange(for: CGFloat.self) {
-            $0.size.height
-          } action: {
-            contentHeight = $0
+    InstallerPage(
+      header: InstallerPageHeader(device: device, channel: channel), step: .choose,
+      title: "What would you like to install?", scrolls: true
+    ) {
+      Group {
+        if showsHero, let featured {
+          hero(featured)
+            .transition(.opacity)
+        } else {
+          VStack(alignment: .leading, spacing: Space.m) {
+            if let featured {
+              Button {
+                select(featured)
+                showsAll = false
+              } label: {
+                Label("Back to \(featured.shortTitle)", systemImage: "arrow.left")
+              }
+              .buttonStyle(InstallerLinkButtonStyle())
+            }
+            choices
+              .fixedSize(horizontal: false, vertical: true)
+              .frame(width: Layout.columnWidth, alignment: .leading)
+              .chooserFrame("choices", to: onLayoutFrame)
           }
+          .transition(.opacity)
+        }
       }
-      .scrollBounceBehavior(.basedOnSize)
-      .frame(maxHeight: contentHeight)
-      .layoutPriority(1)
-      .chooserFrame("choices", to: onLayoutFrame)
-      // The notice and Continue never scroll away.
+      .animation(.easeInOut(duration: InstallerMotion.standard), value: showsAll)
+    } note: {
       Text(selectedDistribution.map { Self.notice(for: $0) } ?? AttributedString())
-        .font(InstallerTheme.caption).foregroundStyle(.secondary)
-        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-        .inPageColumn(alignment: .center).padding(.top, Space.s)
         .chooserFrame("notice", to: onLayoutFrame)
-      Spacer(minLength: 0)
+    } actions: {
       Button("Continue", action: onContinue)
         .auroraPrimaryButton()
         .keyboardShortcut(.defaultAction)
         .chooserFrame("continue", to: onLayoutFrame)
-        .frame(minHeight: InstallerTheme.buttonHeight)
-        .inPageColumn(alignment: .trailing)
-        .padding(.top, Space.m).padding(.bottom, Space.l)
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Color(nsColor: .windowBackgroundColor))
+    .installerToast($toast)
     .coordinateSpace(.named(Layout.coordinateSpace))
+    .onAppear {
+      // The hero is preselected by the app; coming back with another
+      // choice opens the list on it.
+      if let featured, selection.distribution != featured.distribution,
+        distributions.contains(where: { $0.distribution == selection.distribution })
+      {
+        showsAll = true
+      }
+    }
+  }
+
+  /// Every pick goes through here, for the one Easter egg.
+  private func select(_ distribution: DistributionDescriptor) {
+    selection.select(distribution)
+    if distribution.targetID == "arch" { toast = "I use Arch, btw." }
+  }
+
+  // MARK: Hero
+
+  private func hero(_ featured: DistributionDescriptor) -> some View {
+    VStack(alignment: .leading, spacing: Space.m) {
+      FeaturedTargetCard(target: featured, note: flavour.featuredNote)
+      let others = distributions.filter { $0.targetID != featured.targetID }
+      if !others.isEmpty {
+        HStack(spacing: Space.s) {
+          Text("Also available:")
+            .font(InstallerTheme.caption)
+            .foregroundStyle(flavour.palette.secondaryText.color)
+          ViewThatFits(in: .horizontal) {
+            alsoAvailable(others)
+            alsoAvailable(Array(others.prefix(2)))
+            EmptyView()
+          }
+          Spacer(minLength: Space.m)
+          Button("Other distributions") { showsAll = true }
+            .auroraSecondaryButton(size: .large)
+        }
+      }
+    }
+  }
+
+  private func alsoAvailable(_ entries: [DistributionDescriptor]) -> some View {
+    HStack(spacing: Space.xs) {
+      ForEach(entries) { entry in
+        Button {
+          select(entry)
+          showsAll = true
+        } label: {
+          HStack(spacing: Space.xs) {
+            TargetLogo(target: entry, size: 16)
+            Text(entry.shortTitle).lineLimit(1).fixedSize()
+          }
+        }
+        .buttonStyle(InstallerChipButtonStyle())
+        .accessibilityLabel(entry.shortTitle)
+      }
+    }
   }
 
   private var choices: some View {
     VStack(alignment: .leading, spacing: Space.s) {
-      sectionTitle("Distribution")
+      SectionLabel(text: "Distribution")
       distributionGrid
       if selectedDistribution?.supportsDesktop == true {
-        sectionTitle("Desktop").padding(.top, Space.m)
+        SectionLabel(text: "Desktop").padding(.top, Space.m)
         desktopChoice
       }
     }
@@ -144,7 +206,7 @@ struct AuroraWelcomeView: View {
         ?? distributions.firstIndex(where: { $0.distribution == selection.distribution }) ?? 0
       let next = current + step
       guard step != 0, distributions.indices.contains(next) else { return }
-      selection.select(distributions[next])
+      select(distributions[next])
       focusedTile = next
     }
     .accessibilityElement(children: .contain)
@@ -156,7 +218,7 @@ struct AuroraWelcomeView: View {
       selected: selection.distribution == distribution.distribution,
       label: Self.tileAccessibilityLabel(for: distribution)
     ) {
-      selection.select(distribution)
+      select(distribution)
     } content: {
       VStack(spacing: Space.xs) {
         DistributionMonogram(distribution: distribution)

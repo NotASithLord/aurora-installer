@@ -19,6 +19,12 @@ struct OnePageInstallerView: View {
   /// The row whose Erase or Reset sheet is open.
   @State private var erasingRow: DiskLayoutDisplay.Row?
   @State private var resettingRow: DiskLayoutDisplay.Row?
+  /// Ready to install is on screen instead of Space. Both are the engine's
+  /// plan review; this is presentation only.
+  @State private var showsReview = false
+  /// The distribution's encryption default is applied once per plan.
+  @State private var appliedEncryptionDefault = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   private let device: MacHeaderDisplay
   /// Which channel this Mac reads. Owned by the scene so the banner always
   /// names the channel the next preparation will actually fetch; `nil` when
@@ -186,6 +192,12 @@ struct OnePageInstallerView: View {
         })
     }
     .onChange(of: session.phase) { _, phase in
+      switch phase {
+      case .planReview, .awaitingInstall: break
+      default:
+        showsReview = false
+        appliedEncryptionDefault = false
+      }
       if case .partitions(_, let layout) = phase,
         let selected = selectedPartitionOption,
         !layout.options.contains(where: { $0.id == selected })
@@ -215,16 +227,81 @@ struct OnePageInstallerView: View {
   }
 
   private var installerPage: some View {
-    InstallerPageLayout(
-      showsFooter: session.phase != .inspecting && !showsActionsInline,
-      contentAlignment: pageContentAlignment,
-      footerAlignment: footerAlignment, scrollsContent: isPartitions
+    InstallerPage(
+      header: InstallerPageHeader(
+        device: device, channel: session.existingInstallationChannel ?? channel,
+        existingInstallation: session.existingInstallationChannel != nil),
+      step: flowStep, title: pageTitle,
+      centersContent: pageContentAlignment == .center,
+      scrolls: isPartitions || isReview
     ) {
-      header
-    } content: {
       VStack(alignment: .leading, spacing: Space.l) { stage }
+        .id(pageKey)
+        .transition(InstallerMotion.pageTransition(reduceMotion: reduceMotion))
+    } note: {
+      if isReview, case .planReview(let plan, _) = session.phase {
+        Text(plan.releaseDescription)
+      }
     } actions: {
-      HStack(spacing: Space.l) { actions }
+      if session.phase != .inspecting && !showsActionsInline { actions }
+    }
+    .animation(InstallerMotion.page(reduceMotion: reduceMotion), value: pageKey)
+  }
+
+  /// The engine's phase as the flavour's steps: Space covers the checks and
+  /// the existing-installs list, Install covers Ready to install and the
+  /// copy, Finish the restart and Done.
+  private var flowStep: InstallerFlowStep? {
+    switch session.phase {
+    case .inspecting, .welcome, .partitions, .existingInstallRefused, .preparingPlan,
+      .planPrepared:
+      .space
+    case .planReview: isReview ? .review : .space
+    case .awaitingInstall: .review
+    case .installing: .install
+    case .awaitingRecovery: .restart
+    case .done: .done
+    case .unsupported, .failed: nil
+    }
+  }
+
+  private var targetName: String {
+    selection.distribution.descriptor?.shortTitle ?? selection.distribution.title
+  }
+
+  private var pageTitle: String? {
+    switch session.phase {
+    case .partitions: "Where should \(targetName) go?"
+    case .planReview(let plan, _):
+      isReview || !Self.usesSpaceScreen(plan)
+        ? "Ready to install" : "How much space for \(targetName)?"
+    case .awaitingInstall: "Ready to install"
+    default: nil
+    }
+  }
+
+  /// One id per screen, so a change of screen animates and a change inside
+  /// one doesn't.
+  private var pageKey: String {
+    switch session.phase {
+    case .planReview: isReview ? "review" : "space"
+    case .awaitingInstall: "review"
+    default: String(describing: flowStep) + String(describing: pageContentAlignment)
+    }
+  }
+
+  /// A new installation's plan gets its own Space screen; a reset or a boot
+  /// loader update has nothing to size and goes straight to the review.
+  static func usesSpaceScreen(_ plan: PlanDisplay) -> Bool {
+    plan.isResizable && !plan.preservesStage1 && !plan.updatesBootLoader
+  }
+
+  /// Ready to install is on screen.
+  private var isReview: Bool {
+    switch session.phase {
+    case .planReview(let plan, _): showsReview || !Self.usesSpaceScreen(plan)
+    case .awaitingInstall: true
+    default: false
     }
   }
 
@@ -336,43 +413,21 @@ struct OnePageInstallerView: View {
       DownloadPanel(update: update)
 
     case .planReview(let plan, let acknowledged):
-      DiskSplitPanel(
-        plan: plan,
-        editable: plan.isResizable,
-        isBusy: session.isBusy,
-        pendingAllocationBytes: session.draftAllocationBytes,
-        onSizeChosen: { bytes in
-          session.setAcknowledged(false)
-          Task { await session.replan(auroraBytes: bytes) }
-        },
-        onEditingChange: { session.setSizeEditing($0) }
-      )
-      .id(session.planRevision)
-      PrefetchStrip(
-        state: session.prefetchState,
-        onRetry: session.canRetryPrefetch ? { session.retryPrefetch() } : nil
-      )
-      if plan.updatesBootLoader {
-        EmptyView()
-      } else if session.allowsEncryption {
-        EncryptDiskToggle(
-          isOn: session.encryptLinuxDisk,
-          enabled: !session.isBusy && !session.isEditingSize,
-          onChange: { session.setEncryptLinuxDisk($0) }
+      if !Self.usesSpaceScreen(plan) {
+        legacyReview(plan, acknowledged: acknowledged)
+      } else if showsReview {
+        readyToInstall(plan, acknowledged: acknowledged)
+      } else {
+        SpaceSplitCard(
+          plan: plan, targetName: targetName, isBusy: session.isBusy,
+          pendingAllocationBytes: session.draftAllocationBytes,
+          onSizeChosen: { bytes in
+            session.setAcknowledged(false)
+            Task { await session.replan(auroraBytes: bytes) }
+          },
+          onEditingChange: { session.setSizeEditing($0) }
         )
-      } else if selection.distribution.supportsDesktop {
-        CautionCallout(text: "The Aurora disk won’t be encrypted.")
       }
-      if let notice = session.allocationNotice {
-        CautionCallout(text: notice)
-      }
-      if let stubNote = plan.stubOverrideNote {
-        CautionCallout(text: stubNote)
-      }
-      if ExperimentalMac.thisMac, !plan.preservesStage1 {
-        experimentalNote
-      }
-      acknowledgement(acknowledged, plan: plan)
 
     case .awaitingInstall(let plan, let helper, _):
       DiskSplitPanel(plan: plan, editable: false, isBusy: false, onSizeChosen: { _ in })
@@ -487,8 +542,26 @@ struct OnePageInstallerView: View {
       )
       .keyboardShortcut(.defaultAction)
 
-    case .planReview(let plan, let acknowledged):
+    case .planReview(let plan, _) where Self.usesSpaceScreen(plan) && !showsReview:
       if session.canReturnToPartitions {
+        Button("Back", action: session.returnToPartitions).auroraSecondaryButton()
+      } else if let onChooseSystem {
+        Button("Back", action: onChooseSystem).auroraSecondaryButton()
+      }
+      Button("Continue") {
+        Task {
+          if session.planNeedsCheck { await session.checkDraftAllocation() }
+          if !session.planNeedsCheck { showsReview = true }
+        }
+      }
+      .auroraPrimaryButton()
+      .disabled(session.isBusy || session.isEditingSize)
+      .keyboardShortcut(.defaultAction)
+
+    case .planReview(let plan, let acknowledged):
+      if Self.usesSpaceScreen(plan) {
+        Button("Back") { showsReview = false }.auroraSecondaryButton()
+      } else if session.canReturnToPartitions {
         Button("Back", action: session.returnToPartitions).auroraSecondaryButton()
       }
       if session.canCancelPlanPreparation {
@@ -585,6 +658,92 @@ struct OnePageInstallerView: View {
         .auroraPrimaryButton()
         .keyboardShortcut(.defaultAction)
       }
+    }
+  }
+
+  // MARK: Review
+
+  /// A reset's or boot loader update's review, as before.
+  @ViewBuilder
+  private func legacyReview(_ plan: PlanDisplay, acknowledged: Bool) -> some View {
+    DiskSplitPanel(
+      plan: plan,
+      editable: plan.isResizable,
+      isBusy: session.isBusy,
+      pendingAllocationBytes: session.draftAllocationBytes,
+      onSizeChosen: { bytes in
+        session.setAcknowledged(false)
+        Task { await session.replan(auroraBytes: bytes) }
+      },
+      onEditingChange: { session.setSizeEditing($0) }
+    )
+    .id(session.planRevision)
+    PrefetchStrip(
+      state: session.prefetchState,
+      onRetry: session.canRetryPrefetch ? { session.retryPrefetch() } : nil
+    )
+    if plan.updatesBootLoader {
+      EmptyView()
+    } else if session.allowsEncryption {
+      EncryptDiskToggle(
+        isOn: session.encryptLinuxDisk,
+        enabled: !session.isBusy && !session.isEditingSize,
+        onChange: { session.setEncryptLinuxDisk($0) }
+      )
+    } else if selection.distribution.supportsDesktop {
+      CautionCallout(text: "The Aurora disk won’t be encrypted.")
+    }
+    if let notice = session.allocationNotice {
+      CautionCallout(text: notice)
+    }
+    if let stubNote = plan.stubOverrideNote {
+      CautionCallout(text: stubNote)
+    }
+    if ExperimentalMac.thisMac, !plan.preservesStage1 {
+      experimentalNote
+    }
+    acknowledgement(acknowledged, plan: plan)
+  }
+
+  private func readyToInstall(_ plan: PlanDisplay, acknowledged: Bool) -> some View {
+    VStack(alignment: .leading, spacing: Space.m) {
+      if let descriptor = selection.distribution.descriptor {
+        ReadyToInstallView(
+          plan: plan, target: descriptor, selection: selection,
+          allocationBytes: session.draftAllocationBytes ?? plan.auroraBytes,
+          encryption: session.allowsEncryption
+            ? Binding(
+              get: { session.encryptLinuxDisk }, set: { session.setEncryptLinuxDisk($0) })
+            : nil,
+          encryptionEnabled: !session.isBusy && !session.isEditingSize,
+          onChangeSystem: onChooseSystem,
+          onChangeSpace: { showsReview = false }
+        ) {
+          acknowledgement(acknowledged, plan: plan)
+        }
+      }
+      PrefetchStrip(
+        state: session.prefetchState,
+        onRetry: session.canRetryPrefetch ? { session.retryPrefetch() } : nil
+      )
+      if let notice = session.allocationNotice {
+        CautionCallout(text: notice)
+      }
+      if let stubNote = plan.stubOverrideNote {
+        CautionCallout(text: stubNote)
+      }
+      if ExperimentalMac.thisMac {
+        experimentalNote
+      }
+    }
+    .onAppear {
+      // Encryption starts as the distribution's data says: off for every
+      // distribution but Omarchy.
+      guard !appliedEncryptionDefault, session.allowsEncryption,
+        let descriptor = selection.distribution.descriptor
+      else { return }
+      appliedEncryptionDefault = true
+      session.setEncryptLinuxDisk(descriptor.encryptsByDefault)
     }
   }
 

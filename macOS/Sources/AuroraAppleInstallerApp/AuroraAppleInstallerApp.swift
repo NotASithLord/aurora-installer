@@ -152,7 +152,12 @@ struct AuroraAppleInstallerApp: App {
   /// the URLs already signed into this build; changing it restarts the check so
   /// nothing planned against one channel is installed from the other.
   @State private var liveSession: InstallerSession?
-  @State private var selection = AuroraInstallationSelection()
+  /// The flavour's featured target (Omarchy) until the person picks another.
+  @State private var selection =
+    InstallerFlavour.current.featured(
+      in: InstallerFlavour.current.offered(from: DistributionRegistry.installable)
+    )
+    .map { AuroraInstallationSelection($0) } ?? AuroraInstallationSelection()
   @State private var choosingSystem = true
   @State private var checkedPendingInstallation = false
   @State private var showsRemoval = false
@@ -218,7 +223,8 @@ struct AuroraAppleInstallerApp: App {
       AuroraWelcomeView(
         selection: $selection, device: .inspect(isSimulation: isSimulation),
         channel: selectedChannel,
-        distributions: DeveloperMode.distributions(isOn: developerMode)
+        distributions: InstallerFlavour.current.offered(
+          from: DeveloperMode.distributions(isOn: developerMode))
       ) {
         choosingSystem = false
         generation = UUID()
