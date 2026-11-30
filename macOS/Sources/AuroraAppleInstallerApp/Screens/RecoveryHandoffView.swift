@@ -31,7 +31,7 @@ struct RecoveryHandoffView: View {
         Text("Finish setup in Recovery").font(InstallerTheme.title)
         HStack(spacing: Space.xl) {
           if let name = guide.assetName,
-            let url = Bundle.main.url(forResource: name, withExtension: "png"),
+            let url = InstallerResources.png(name),
             let image = NSImage(contentsOf: url)
           {
             Image(nsImage: image)

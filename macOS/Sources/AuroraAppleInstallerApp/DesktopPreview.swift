@@ -24,7 +24,7 @@ struct DesktopPreview: View {
 
   @ViewBuilder
   private func screenshot(_ name: String) -> some View {
-    if let url = Bundle.main.url(forResource: name, withExtension: "png"),
+    if let url = InstallerResources.png(name),
       let image = NSImage(contentsOf: url)
     {
       GeometryReader { geometry in

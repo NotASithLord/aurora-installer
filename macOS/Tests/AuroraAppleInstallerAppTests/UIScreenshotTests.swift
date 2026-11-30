@@ -148,7 +148,7 @@
     private func makeShots() throws -> Shots {
       guard let path = ProcessInfo.processInfo.environment["AURORA_UI_SHOTS_DIR"], !path.isEmpty
       else { throw XCTSkip("Set AURORA_UI_SHOTS_DIR to render the installer screens.") }
-      _ = NSApplication.shared
+      Shots.prepareApplication()
       return try Shots(directory: URL(fileURLWithPath: path))
     }
 
@@ -168,6 +168,7 @@
           shots.log("probe \(renderer.rawValue): FAILED \(failure.reason)")
         }
       }
+      shots.log("probe window: \(shots.lastWindowState)")
     }
 
     func testScreens() throws {
@@ -405,6 +406,8 @@
     let directory: URL
     let preferred: Renderer
     let settle: TimeInterval
+    /// How the last offscreen window stood when it was captured.
+    private(set) var lastWindowState = "none drawn"
     private var lines = [String]()
     private var windowFailures = 0
     private var windowGivenUp = false
@@ -429,7 +432,10 @@
         try? FileManager.default.removeItem(at: url)
         text += """
           Aurora installer UI shots. Renderer: \(preferred.rawValue); window settle \(settle) s.
-          Buttons draw bordered: offscreen renders can't capture Liquid Glass.
+          Buttons draw bordered: offscreen renders can't capture Liquid Glass. The default
+          action keeps its prominent (accent-filled) bordered style.
+          Window renders draw in a key, main window: a shot noted "window not key" may show
+          the default action grey, as an inactive window does.
           ImageRenderer draws AppKit-backed controls (buttons, toggles, text fields, menus) and
           NSViewRepresentable views as placeholders; a screen's notes name the representables.
 
@@ -484,6 +490,9 @@
         } else if windowGivenUp && preferred == .window {
           extra.append("fallback: ImageRenderer")
         }
+        if renderer == .window, !lastWindowState.hasPrefix("key") {
+          extra.append("window not key (\(lastWindowState))")
+        }
         switch result {
         case .success(let image):
           let file = write(image, folder: variant.folder, name: name)
@@ -520,6 +529,31 @@
       return result
     }
 
+    /// A borderless window that can be key and main, so default buttons draw
+    /// as the app's active window draws them rather than greyed out.
+    private final class CaptureWindow: NSWindow {
+      override var canBecomeKey: Bool { true }
+      override var canBecomeMain: Bool { true }
+    }
+
+    /// Off every screen, so nothing shows on the display or at the login window.
+    private static let offscreenOrigin = NSPoint(x: -30_000, y: -30_000)
+
+    /// The app's bundled images come from the source tree (the test runner is
+    /// the main bundle), and the process becomes an active app so its
+    /// windows can be key.
+    static func prepareApplication() {
+      let macOS = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+      InstallerResources.debugDirectories = [
+        macOS.appendingPathComponent("Resources"),
+        macOS.appendingPathComponent("Design/Assets"),
+      ]
+      let app = NSApplication.shared
+      if app.activationPolicy() == .prohibited { _ = app.setActivationPolicy(.accessory) }
+      app.activate()
+    }
+
     /// The method `RemovalSheetLayoutTests` uses: an offscreen window, then
     /// the view's cached display. `size` nil: the view's fitting size.
     private func renderInWindow<V: View>(_ view: V, size: CGSize?, dark: Bool)
@@ -530,13 +564,21 @@
       // The window keeps the installer's size instead of the page's ideal one.
       if size != nil { host.sizingOptions = [] }
       host.appearance = appearance
-      let frame = NSRect(origin: .zero, size: size ?? host.fittingSize)
-      let window = NSWindow(
+      let frame = NSRect(origin: Self.offscreenOrigin, size: size ?? host.fittingSize)
+      let window = CaptureWindow(
         contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
       window.isReleasedWhenClosed = false
       window.appearance = appearance
       window.contentView = host
-      host.frame = frame
+      host.frame = NSRect(origin: .zero, size: frame.size)
+      window.setFrameOrigin(Self.offscreenOrigin)
+      if !NSApp.isActive { NSApp.activate() }
+      window.makeKeyAndOrderFront(nil)
+      if !window.isKeyWindow {
+        window.orderFrontRegardless()
+        window.makeKey()
+      }
+      window.makeMain()
       defer {
         window.contentView = nil
         window.orderOut(nil)
@@ -554,6 +596,10 @@
         }
       }
       Self.pump(settle)
+      lastWindowState =
+        (window.isKeyWindow ? "key" : "not key") + (window.isMainWindow ? ", main" : ", not main")
+        + (NSApp.isActive ? ", app active" : ", app inactive")
+        + " at \(Int(window.frame.minX)),\(Int(window.frame.minY))"
       host.layoutSubtreeIfNeeded()
       host.display()
       guard host.bounds.width > 0, host.bounds.height > 0 else {
