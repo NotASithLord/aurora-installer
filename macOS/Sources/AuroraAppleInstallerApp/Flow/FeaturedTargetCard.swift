@@ -2,25 +2,32 @@ import AuroraAppleInstallerTrustCore
 import SwiftUI
 
 /// The chooser's hero: the flavour's featured target, already selected. Its
-/// logo, name and Recommended tag, its pitch, the flavour's note, and a
-/// picture of its desktop at the right when the window is wide enough.
+/// logo, name and Recommended tag, its pitch and the flavour's note in the
+/// left half, a picture of its desktop in the right half (mockup Main). The
+/// card takes the height it is given, so the first screen has no empty band.
 struct FeaturedTargetCard: View {
   let target: DistributionDescriptor
   var note: String?
   @Environment(\.installerFlavour) private var flavour
 
+  private static let radius: CGFloat = 16
+
   var body: some View {
-    InstallerCard(padding: 0, radius: 16) {
-      ViewThatFits(in: .horizontal) {
-        HStack(spacing: 0) {
-          text.padding(Space.xl + Space.xs).frame(minWidth: 340, maxWidth: .infinity)
-          picture.frame(width: 360)
-        }
-        text.padding(Space.xl)
+    InstallerCard(padding: 0, radius: Self.radius) {
+      // Two equal halves at every window size: the column is at least 720
+      // points wide, which leaves the text half room for the title row.
+      HStack(spacing: 0) {
+        text
+          .padding(Space.xl)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        picture
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
       }
+      .frame(maxHeight: .infinity)
+      .clipShape(RoundedRectangle(cornerRadius: Self.radius, style: .continuous))
     }
     .overlay(
-      RoundedRectangle(cornerRadius: 16, style: .continuous)
+      RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
         .strokeBorder(flavour.palette.accent.color.opacity(0.55), lineWidth: 1.5)
     )
     .accessibilityElement(children: .combine)
@@ -35,7 +42,9 @@ struct FeaturedTargetCard: View {
         Text(target.shortTitle)
           .font(Font.title.weight(.bold))
           .foregroundStyle(flavour.palette.text.color)
-        RecommendedTag()
+          .lineLimit(2)
+          .fixedSize(horizontal: false, vertical: true)
+        RecommendedTag().fixedSize()
       }
       if let pitch = target.pitch {
         Text(pitch)
@@ -47,17 +56,27 @@ struct FeaturedTargetCard: View {
         Text(note)
           .font(InstallerTheme.caption)
           .foregroundStyle(flavour.palette.tertiaryText.color)
+          .fixedSize(horizontal: false, vertical: true)
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
   }
 
+  /// The default desktop's screenshot or illustration (Omarchy: the
+  /// Hyprland tiling drawing), centred on a soft wash of the flavour's
+  /// gradient.
   @ViewBuilder private var picture: some View {
-    if let desktop = target.desktops.first {
+    if let desktop = target.desktops.first(where: { $0.desktop == target.defaultDesktop })
+      ?? target.desktops.first
+    {
       DesktopPreview(desktop: desktop)
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(
+          RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .strokeBorder(flavour.palette.border.color)
+        )
         .padding(Space.xl)
-        .frame(maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
           LinearGradient(
             colors: flavour.palette.gradientColors.map { $0.opacity(0.18) },

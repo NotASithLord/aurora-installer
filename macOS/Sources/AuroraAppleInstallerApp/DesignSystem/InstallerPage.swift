@@ -16,7 +16,10 @@ struct InstallerPageHeader {
 /// at most `maxColumnWidth` wide, so the page reads the same from the
 /// 800-point minimum to full screen. Nothing in the template changes size
 /// when its content does: the content takes the room between the title and
-/// the footer and scrolls only when the window is too short for it.
+/// the footer and scrolls only when the window is too short for it. The
+/// footer is pinned: it never scrolls, its background is opaque, and a
+/// scrolling page draws a separator above it, so no content sits under the
+/// footer's note or buttons.
 struct InstallerPage<Content: View, Note: View, Actions: View>: View {
   static var maxColumnWidth: CGFloat { 880 }
   static var margin: CGFloat { 40 }
@@ -29,9 +32,17 @@ struct InstallerPage<Content: View, Note: View, Actions: View>: View {
   var centersContent = false
   /// Let content taller than the window scroll.
   var scrolls = false
+  /// With `scrolls`: when the content fits, lay it out in the whole room
+  /// between the title and the footer, so flexible parts (the chooser's hero
+  /// card) grow into it instead of leaving an empty band; when it doesn't
+  /// fit, scroll as usual.
+  var grows = false
   @ViewBuilder var content: () -> Content
   @ViewBuilder var note: () -> Note
   @ViewBuilder var actions: () -> Actions
+  /// Reports the content area's and the footer's frames in the page's
+  /// coordinate space (`InstallerPageLayoutSpace.name`), for layout tests.
+  var onLayoutFrame: ((String, CGRect) -> Void)? = nil
 
   @Environment(\.installerFlavour) private var flavour
 
@@ -53,26 +64,33 @@ struct InstallerPage<Content: View, Note: View, Actions: View>: View {
           .accessibilityAddTraits(.isHeader)
           .padding(.top, Space.xl - 2)
       }
-      contentArea(content)
+      contentArea
+        .pageFrame("page-content", to: onLayoutFrame)
       footer
+        .pageFrame("page-footer", to: onLayoutFrame)
+        .zIndex(1)
     }
     .frame(maxWidth: Self.maxColumnWidth)
     .padding(.horizontal, Self.margin)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    .coordinateSpace(.named(InstallerPageLayoutSpace.name))
     .background(alignment: .top) { InstallerBackdrop() }
     .background(flavour.palette.background.color)
   }
 
-  @ViewBuilder private func contentArea(_ content: () -> Content) -> some View {
-    if scrolls {
-      ScrollView(.vertical) {
+  @ViewBuilder private var contentArea: some View {
+    if scrolls, grows {
+      // The first layout that fits wins: the content at its own height,
+      // stretched to the room; else the same content in a scroll view.
+      ViewThatFits(in: .vertical) {
         content()
           .padding(.vertical, Space.l)
-          .frame(maxWidth: .infinity, alignment: .leading)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        scrolling
       }
-      .scrollBounceBehavior(.basedOnSize)
-      .scrollIndicators(.automatic)
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    } else if scrolls {
+      scrolling
     } else {
       content()
         .padding(.top, Space.l + Space.xxs)
@@ -81,6 +99,17 @@ struct InstallerPage<Content: View, Note: View, Actions: View>: View {
           maxWidth: .infinity, maxHeight: .infinity,
           alignment: centersContent ? .center : .topLeading)
     }
+  }
+
+  private var scrolling: some View {
+    ScrollView(.vertical) {
+      content()
+        .padding(.vertical, Space.l)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .scrollBounceBehavior(.basedOnSize)
+    .scrollIndicators(.automatic)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
   }
 
   private var footer: some View {
@@ -98,19 +127,47 @@ struct InstallerPage<Content: View, Note: View, Actions: View>: View {
     .frame(minHeight: InstallerTheme.buttonHeight)
     .padding(.top, Space.m)
     .padding(.bottom, Space.xl + Space.xs)
+    // Opaque, so content scrolled behind it never shows through the note.
+    .background(flavour.palette.background.color)
+    // A list that scrolls ends at a line, not under the note.
+    .overlay(alignment: .top) {
+      if scrolls, !grows {
+        Rectangle().fill(flavour.palette.border.color).frame(height: 1)
+          .accessibilityHidden(true)
+      }
+    }
+  }
+}
+
+/// The coordinate space `InstallerPage` reports its frames in. It spans the
+/// whole page, so it matches any space a caller names on the page itself.
+enum InstallerPageLayoutSpace {
+  static let name = "installer-page"
+}
+
+extension View {
+  fileprivate func pageFrame(_ id: String, to report: ((String, CGRect) -> Void)?)
+    -> some View
+  {
+    onGeometryChange(for: CGRect.self) {
+      $0.frame(in: .named(InstallerPageLayoutSpace.name))
+    } action: {
+      report?(id, $0)
+    }
   }
 }
 
 extension InstallerPage where Note == EmptyView {
   init(
     header: InstallerPageHeader, step: InstallerFlowStep? = nil, title: String? = nil,
-    centersContent: Bool = false, scrolls: Bool = false,
+    centersContent: Bool = false, scrolls: Bool = false, grows: Bool = false,
     @ViewBuilder content: @escaping () -> Content,
     @ViewBuilder actions: @escaping () -> Actions
   ) {
     self.init(
       header: header, step: step, title: title, centersContent: centersContent,
-      scrolls: scrolls, content: content, note: { EmptyView() }, actions: actions)
+      scrolls: scrolls, grows: grows, content: content, note: { EmptyView() },
+      actions: actions)
   }
 }
 

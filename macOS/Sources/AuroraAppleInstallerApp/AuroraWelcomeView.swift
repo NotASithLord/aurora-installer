@@ -18,6 +18,10 @@ enum DistributionChooserLayout {
   static let tileTextWidth = tileWidth - 2 * Space.s
   static let desktopColumns = 3
   static let coordinateSpace = "distribution-chooser"
+  /// The hero card's height range: it grows into the room the window
+  /// gives the first screen, up to this.
+  static let heroMinHeight: CGFloat = 180
+  static let heroMaxHeight: CGFloat = 460
 }
 
 struct AuroraWelcomeView: View {
@@ -51,11 +55,27 @@ struct AuroraWelcomeView: View {
   /// The selected distribution's data: from the shown list, else the
   /// registry.
   private var selectedDistribution: DistributionDescriptor? {
-    distributions.first { $0.distribution == selection.distribution }
+    shown.first { $0.distribution == selection.distribution }
       ?? selection.distribution.descriptor
   }
 
   @Environment(\.installerFlavour) private var flavour
+
+  /// What this flavour may show: a flavour with its own target list (the
+  /// Omarchy flavour lists only Omarchy) shows exactly that list, its
+  /// featured target included, whatever a caller hands it; a flavour
+  /// without one shows the list as given.
+  private var shown: [DistributionDescriptor] {
+    Self.shown(distributions, in: flavour)
+  }
+
+  nonisolated static func shown(
+    _ distributions: [DistributionDescriptor], in flavour: InstallerFlavour
+  ) -> [DistributionDescriptor] {
+    guard flavour.targetOrder != nil else { return distributions }
+    return flavour.offered(from: distributions)
+  }
+
   /// The full list instead of the hero card.
   @State private var showsAll = false
   /// The Arch Linux ARM egg's toast and its click count.
@@ -64,12 +84,12 @@ struct AuroraWelcomeView: View {
     needed: InstallerEasterEgg.archClicks, window: InstallerEasterEgg.archWindow)
 
   /// The hero card's entry, when the flavour features one on offer here.
-  private var featured: DistributionDescriptor? { flavour.featured(in: distributions) }
+  private var featured: DistributionDescriptor? { flavour.featured(in: shown) }
   private var showsHero: Bool { featured != nil && !showsAll }
 
   /// A single-target flavour's welcome, in place of the chooser.
   private var welcome: (target: DistributionDescriptor, view: AnyView)? {
-    guard flavour.isSingleTarget(distributions), let target = distributions.first,
+    guard flavour.isSingleTarget(shown), let target = shown.first,
       let view = flavour.artwork.welcome(target: target, onContinue: onContinue)
     else { return nil }
     return (target, view)
@@ -84,9 +104,16 @@ struct AuroraWelcomeView: View {
       } note: {
         EmptyView()
       } actions: {
-        Button("Install \(welcome.target.shortTitle)", action: onContinue)
-          .auroraPrimaryButton()
-          .keyboardShortcut(.defaultAction)
+        Button("Install \(welcome.target.shortTitle)") {
+          select(welcome.target)
+          onContinue()
+        }
+        .auroraPrimaryButton()
+        .keyboardShortcut(.defaultAction)
+      }
+      .onAppear {
+        // The one target is the choice, whatever came before.
+        if selection.distribution != welcome.target.distribution { select(welcome.target) }
       }
     } else {
       chooser
@@ -96,7 +123,7 @@ struct AuroraWelcomeView: View {
   private var chooser: some View {
     InstallerPage(
       header: InstallerPageHeader(device: device, channel: channel), step: .choose,
-      title: "What would you like to install?", scrolls: true
+      title: "What would you like to install?", scrolls: true, grows: showsHero
     ) {
       Group {
         if showsHero, let featured {
@@ -123,6 +150,7 @@ struct AuroraWelcomeView: View {
         }
       }
       .animation(.easeInOut(duration: InstallerMotion.standard), value: showsAll)
+      .frame(maxHeight: .infinity, alignment: .top)
     } note: {
       Text(selectedDistribution.map { Self.notice(for: $0) } ?? AttributedString())
         .chooserFrame("notice", to: onLayoutFrame)
@@ -131,6 +159,8 @@ struct AuroraWelcomeView: View {
         .auroraPrimaryButton()
         .keyboardShortcut(.defaultAction)
         .chooserFrame("continue", to: onLayoutFrame)
+    } onLayoutFrame: { id, frame in
+      onLayoutFrame?(id, frame)
     }
     .installerEggToast($egg)
     .coordinateSpace(.named(Layout.coordinateSpace))
@@ -138,7 +168,7 @@ struct AuroraWelcomeView: View {
       // The hero is preselected by the app; coming back with another
       // choice opens the list on it.
       if let featured, selection.distribution != featured.distribution,
-        distributions.contains(where: { $0.distribution == selection.distribution })
+        shown.contains(where: { $0.distribution == selection.distribution })
       {
         showsAll = true
       }
@@ -167,7 +197,9 @@ struct AuroraWelcomeView: View {
   private func hero(_ featured: DistributionDescriptor) -> some View {
     VStack(alignment: .leading, spacing: Space.m) {
       FeaturedTargetCard(target: featured, note: flavour.featuredNote)
-      let others = distributions.filter { $0.targetID != featured.targetID }
+        .frame(
+          minHeight: Layout.heroMinHeight, maxHeight: Layout.heroMaxHeight, alignment: .top)
+      let others = shown.filter { $0.targetID != featured.targetID }
       if !others.isEmpty {
         HStack(spacing: Space.s) {
           Text("Also available:")
@@ -217,6 +249,7 @@ struct AuroraWelcomeView: View {
 
   /// Fixed-size tiles, four to a row, in reading order.
   private var distributionGrid: some View {
+    let distributions = shown
     let rows = stride(from: 0, to: distributions.count, by: Layout.tilesPerRow).map {
       Array(distributions.indices[$0..<min($0 + Layout.tilesPerRow, distributions.count)])
     }
@@ -263,7 +296,8 @@ struct AuroraWelcomeView: View {
       tapTile(distribution)
     } content: {
       VStack(spacing: Space.xs) {
-        DistributionMonogram(distribution: distribution)
+        // The logo where its terms allow one, else the monogram.
+        TargetLogo(target: distribution, size: Layout.monogramSize)
           .padding(.bottom, Space.xxs)
         // Never truncated or shrunk: the tile is sized for the longest name,
         // and the layout tests measure every name against it.
@@ -425,27 +459,6 @@ private struct SelectionCardChrome<Content: View>: View {
       }
       .contentShape(shape)
       .onHover { hovered = $0 }
-  }
-}
-
-/// A neutral lettermark for a distribution. Upstream logos are left out: the
-/// Fedora logo is not licensed to remixes, and the others need permission or
-/// have no published terms for a third party's picker.
-private struct DistributionMonogram: View {
-  let distribution: DistributionDescriptor
-
-  var body: some View {
-    Text(distribution.monogram)
-      .font(.system(.title3, design: .rounded).weight(.semibold))
-      .foregroundStyle(.secondary)
-      .frame(
-        width: DistributionChooserLayout.monogramSize,
-        height: DistributionChooserLayout.monogramSize
-      )
-      .background(
-        InstallerTheme.track, in: RoundedRectangle(cornerRadius: InstallerTheme.controlRadius)
-      )
-      .accessibilityHidden(true)
   }
 }
 

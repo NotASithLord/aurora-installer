@@ -29,7 +29,7 @@
 
       init(
         size: CGSize, distributions: [DistributionDescriptor],
-        selection: AuroraInstallationSelection
+        selection: AuroraInstallationSelection, flavour: InstallerFlavour = .aurora
       ) {
         window = NSWindow(
           contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless],
@@ -45,7 +45,7 @@
           )
           .environment(\.colorScheme, .light)
           // The chooser's layout, whichever flavour this build is.
-          .environment(\.installerFlavour, .aurora)
+          .environment(\.installerFlavour, flavour)
           .frame(width: size.width, height: size.height))
         // The window keeps its size, as the app's window does, instead of
         // growing to the page's ideal height: the page's scroll view would
@@ -68,9 +68,10 @@
 
     private func host(
       _ size: CGSize, _ distributions: [DistributionDescriptor],
-      selection: AuroraInstallationSelection = AuroraInstallationSelection()
+      selection: AuroraInstallationSelection = AuroraInstallationSelection(),
+      flavour: InstallerFlavour = .aurora
     ) -> Hosted {
-      Hosted(size: size, distributions: distributions, selection: selection)
+      Hosted(size: size, distributions: distributions, selection: selection, flavour: flavour)
     }
 
     func testTilesAreEqualFixedSizeAndWrapFourToARow() throws {
@@ -142,6 +143,15 @@
             XCTAssertGreaterThanOrEqual(continueButton.height, 28, label)
             XCTAssertTrue(hosted.bounds.contains(continueButton), "\(label): \(continueButton)")
             XCTAssertTrue(hosted.bounds.contains(notice), "\(label): \(notice)")
+            // The footer is pinned: the notice and Continue are inside it,
+            // and the content area (a scroll view when the list is long)
+            // ends above it, so nothing is drawn under the legal text.
+            let footer = try XCTUnwrap(hosted.frames["page-footer"], label)
+            let content = try XCTUnwrap(hosted.frames["page-content"], label)
+            XCTAssertTrue(hosted.bounds.contains(footer), "\(label): \(footer)")
+            XCTAssertTrue(footer.insetBy(dx: -0.5, dy: -0.5).contains(notice), label)
+            XCTAssertTrue(footer.insetBy(dx: -0.5, dy: -0.5).contains(continueButton), label)
+            XCTAssertLessThanOrEqual(content.maxY, footer.minY + 0.5, label)
             // The footer: the notice at the left, Continue at the right.
             XCTAssertLessThanOrEqual(notice.maxX, continueButton.minX, label)
             // Branch on what is selected: a frame recorded before the
@@ -174,6 +184,47 @@
       let lastDesktop = try XCTUnwrap(hosted.frames["desktop-minimal"])
       XCTAssertLessThanOrEqual(lastDesktop.maxY, choices.maxY, "the desktops are not cut off")
       XCTAssertLessThanOrEqual(lastDesktop.maxY + Space.l, notice.minY + 0.5)
+    }
+
+    /// The first screen fills the window: the hero card grows into the room
+    /// above the footer instead of leaving an empty band (Ryan 11-30), and
+    /// still fits with the footer at the minimum size.
+    func testTheHeroFillsTheRoomAboveTheFooter() throws {
+      for size in Self.sizes {
+        let hosted = host(size, Self.lists[1], selection: AuroraInstallationSelection(.omarchy))
+        defer { hosted.window.close() }
+        let label = "\(size)"
+        let hero = try XCTUnwrap(hosted.frames["hero"], label)
+        let footer = try XCTUnwrap(hosted.frames["page-footer"], label)
+        XCTAssertNil(hosted.frames["choices"], label)
+        XCTAssertLessThanOrEqual(hero.maxY, footer.minY + 0.5, label)
+        XCTAssertGreaterThanOrEqual(hero.height, Layout.heroMinHeight, label)
+        // Only the content's bottom margin between the hero and the footer.
+        XCTAssertLessThanOrEqual(footer.minY - hero.maxY, Space.l + 1, label)
+      }
+    }
+
+    /// A flavour with its own target list shows only those targets: the
+    /// Omarchy flavour never draws the list, tiles or other distributions,
+    /// whatever it is handed.
+    func testASingleTargetFlavourNeverShowsAList() throws {
+      for size in Self.sizes {
+        for list in Self.lists {
+          let hosted = host(
+            size, list, selection: AuroraInstallationSelection(.fedora), flavour: .omarchy)
+          defer { hosted.window.close() }
+          let label = "\(list.count) at \(size)"
+          XCTAssertNil(hosted.frames["choices"], label)
+          XCTAssertNil(hosted.frames["hero"], label)
+          XCTAssertNil(hosted.frames["tile-0"], label)
+          XCTAssertNil(hosted.frames["notice"], label)
+        }
+      }
+      XCTAssertEqual(
+        AuroraWelcomeView.shown(Self.lists[2], in: .omarchy).map(\.targetID), ["omarchy"])
+      XCTAssertEqual(
+        AuroraWelcomeView.shown(Self.lists[0], in: .omarchy).map(\.targetID), ["omarchy"])
+      XCTAssertEqual(AuroraWelcomeView.shown(Self.lists[1], in: .aurora), Self.lists[1])
     }
 
     func testOneDesktopIsARowNotALoneCard() throws {

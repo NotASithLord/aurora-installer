@@ -122,17 +122,23 @@ struct OptionToggleRow: View {
 }
 
 /// A distribution's (or any target's) mark: its logo where its terms allow
-/// one, else a neutral monogram.
+/// one, else a neutral monogram. Every place that shows a target draws this:
+/// the chooser's tiles and Also available chips, the hero card, Ready to
+/// install and Done. In the dark appearance a `<logo>-dark` PNG, when the
+/// logo has one, replaces the logo; a `@2x` PNG beside either is its Retina
+/// rendition.
 struct TargetLogo: View {
   let target: any InstallTarget
   var size: CGFloat = 34
   @Environment(\.installerFlavour) private var flavour
+  @Environment(\.colorScheme) private var colorScheme
+
+  static let subdirectory = "DistributionLogos"
 
   var body: some View {
     Group {
       if let name = target.logoResource,
-        let url = InstallerResources.png(name, in: "DistributionLogos"),
-        let image = NSImage(contentsOf: url)
+        let image = Self.image(name, dark: colorScheme == .dark)
       {
         Image(nsImage: image).resizable().interpolation(.high).scaledToFit()
       } else {
@@ -148,6 +154,24 @@ struct TargetLogo: View {
     }
     .frame(width: size, height: size)
     .accessibilityHidden(true)
+  }
+
+  /// The logo's image for the appearance, with its `@2x` rendition when
+  /// there is one; nil when the resource is missing.
+  static func image(_ name: String, dark: Bool) -> NSImage? {
+    let resolved =
+      dark && InstallerResources.png(name + "-dark", in: subdirectory) != nil
+      ? name + "-dark" : name
+    guard let url = InstallerResources.png(resolved, in: subdirectory),
+      let image = NSImage(contentsOf: url)
+    else { return nil }
+    if let retinaURL = InstallerResources.png(resolved + "@2x", in: subdirectory),
+      let retina = NSImageRep(contentsOf: retinaURL)
+    {
+      retina.size = image.size
+      image.addRepresentation(retina)
+    }
+    return image
   }
 }
 
