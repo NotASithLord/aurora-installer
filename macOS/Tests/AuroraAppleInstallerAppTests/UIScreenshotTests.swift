@@ -50,11 +50,33 @@
     static var staticScreens: [Screen] {
       var screens = [Screen]()
 
-      // The chooser as the window composes it, Developer mode badge included.
+      // The first screen as the app opens it: the flavour's offer with its
+      // featured target selected (the hero card, or a single target's
+      // welcome).
+      let flavour = InstallerFlavour.current
+      for developerMode in [false, true] {
+        let offered = flavour.offered(from: DeveloperMode.distributions(isOn: developerMode))
+        let selection =
+          flavour.featured(in: offered).map { AuroraInstallationSelection($0) }
+          ?? AuroraInstallationSelection()
+        screens.append(
+          Screen(name: "chooser-main-dev-\(developerMode ? "on" : "off")") { _ in
+            AnyView(
+              Self.window(developerMode: developerMode) {
+                AuroraWelcomeView(
+                  selection: .constant(selection), device: .simulation,
+                  channel: InstallerSimulationEnvironment.launchChannel,
+                  distributions: offered, onContinue: {})
+              })
+          })
+      }
+
+      // The chooser as the window composes it, Developer mode badge included:
+      // another selection opens the full list.
       for distribution in AuroraDistribution.allCases {
         for developerMode in [false, true] {
           let name = "chooser-\(distribution.rawValue)-dev-\(developerMode ? "on" : "off")"
-          var shown = DeveloperMode.distributions(isOn: developerMode)
+          var shown = flavour.offered(from: DeveloperMode.distributions(isOn: developerMode))
           var notes = [String]()
           if !shown.contains(where: { $0.distribution == distribution }) {
             guard developerMode else {
@@ -190,7 +212,12 @@
 
     // MARK: Simulation flows
 
-    private static let selection = AuroraInstallationSelection()
+    /// The flavour's preselected target, as the app starts with it.
+    private static let selection =
+      InstallerFlavour.current.featured(
+        in: InstallerFlavour.current.offered(from: DistributionRegistry.installable)
+      )
+      .map { AuroraInstallationSelection($0) } ?? AuroraInstallationSelection()
 
     private static func session(_ environment: any InstallerEnvironment) -> InstallerSession {
       InstallerSession(
@@ -199,12 +226,13 @@
           && InstallerBuildProfile.current.allowsEncryption)
     }
 
-    private static func page(_ session: InstallerSession, developerMode: Bool = false)
-      -> AnyView
-    {
+    private static func page(
+      _ session: InstallerSession, developerMode: Bool = false, showsReview: Bool = false
+    ) -> AnyView {
       AnyView(
         window(developerMode: developerMode) {
-          OnePageInstallerView(renderingSession: session, selection: Self.selection)
+          OnePageInstallerView(
+            renderingSession: session, selection: Self.selection, showsReview: showsReview)
         })
     }
 
@@ -234,10 +262,11 @@
     }
 
     private func capturePage(
-      _ shots: Shots, _ name: String, _ session: InstallerSession, developerMode: Bool = false
+      _ shots: Shots, _ name: String, _ session: InstallerSession, developerMode: Bool = false,
+      showsReview: Bool = false
     ) {
       shots.capture(name, notes: Self.notes(for: session)) { _ in
-        Self.page(session, developerMode: developerMode)
+        Self.page(session, developerMode: developerMode, showsReview: showsReview)
       }
     }
 
@@ -264,12 +293,20 @@
         }
         capturePage(shots, name, session)
         capturePage(shots, name + "-devmode", session, developerMode: true)
-        guard case .planReview = session.phase else { continue }
+        guard case .planReview(let plan, _) = session.phase else { continue }
 
+        // A new installation's plan is two screens: Space, then Ready to
+        // install (a flavour without the review approves from Space).
+        if OnePageInstallerView.usesSpaceScreen(plan) {
+          capturePage(shots, name + "-2a-space", session)
+          if InstallerFlavour.current.has(.review) {
+            capturePage(shots, name + "-2b-ready", session, showsReview: true)
+          }
+        }
         session.setAcknowledged(true)
         session.approve()
         _ = Shots.drive(session, limit: 2, {})
-        capturePage(shots, name + "-2-approval", session)
+        capturePage(shots, name + "-2c-approved", session)
         session.presentInstallCredentials()
         captureCredentialSheet(shots, name + "-3-password", session)
         guard session.credentialSheet.context != nil else { continue }
