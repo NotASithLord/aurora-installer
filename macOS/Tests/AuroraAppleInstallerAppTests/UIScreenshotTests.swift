@@ -56,7 +56,7 @@
           let name = "chooser-\(distribution.rawValue)-dev-\(developerMode ? "on" : "off")"
           var shown = DeveloperMode.distributions(isOn: developerMode)
           var notes = [String]()
-          if !shown.contains(distribution) {
+          if !shown.contains(where: { $0.distribution == distribution }) {
             guard developerMode else {
               screens.append(
                 Screen(
@@ -65,7 +65,9 @@
                   framing: .skipped, build: { _ in AnyView(EmptyView()) }))
               continue
             }
-            shown.append(distribution)
+            if let descriptor = DistributionRegistry.descriptor(for: distribution) {
+              shown.append(descriptor)
+            }
             notes.append("not in this build's chooser list; appended for the render")
           }
           let distributions = shown
