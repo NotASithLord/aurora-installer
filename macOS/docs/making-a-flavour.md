@@ -17,7 +17,7 @@ A flavour never forks a screen or the engine. If a flavour seems to need a diffe
 - `showsChannels`, `allowsDeveloperMode`.
 - `hiddenOptions`: options kept off screen and toggled with a Command-key shortcut plus a toast (Omarchy: Command-E for encryption).
 - `updateFeed`: reserved for a flavour's own update feed; nil uses the bundled release descriptor.
-- `artwork`: a `FlavourArtwork` value for the pieces a flavour draws itself (masthead title, welcome, installing picture, footer mark, power-button art). Every member has a default.
+- `artwork`: a `FlavourArtwork` value for the pieces a flavour draws itself (masthead title, welcome, installing picture, footer mark). Every member has a default.
 
 Targets are `InstallTarget` values, not distributions. `DistributionDescriptor` conforms; a future Windows target would conform with `family: .windows` and bring its own engine path.
 
@@ -38,4 +38,4 @@ Targets are `InstallTarget` values, not distributions. `DistributionDescriptor` 
 3. Put its assets under `Resources/Flavours/<Name>/` and its own views under `Sources/AuroraAppleInstallerApp/Flavours/<Name>/`, with a `FlavourArtwork` type.
 4. Record every third-party asset in `Resources/BrandSources/manifest.json` with its licence.
 5. Add the define to `Package.swift` and the name, bundle id and icon to `build-aurora-preview.sh`.
-6. Run the screenshot harness for the flavour; shots are named `<flavour>-<screen>-<appearance>-<size>.png`.
+6. Run the screenshot harness for the flavour; shots are written as `<appearance>-<W>x<H>/<flavour>-<screen>.png`.
