@@ -8,5 +8,6 @@ extension DistributionDescriptor {
       .init("nixos-ext4-v1", filesystem: "ext4"), .init("nixos-btrfs-v1", filesystem: "btrfs"),
     ],
     capabilities: [.desktopChoice, .requiresPortableGRUB],
-    availability: .everyone)
+    availability: .everyone,
+    summary: "Declarative")
 }

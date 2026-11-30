@@ -324,6 +324,7 @@ for asset in "$package_directory"/Resources/*.png; do
   install -m 0444 "$asset" "$resources/$(basename "$asset")"
 done
 /usr/bin/ditto "$package_directory/Resources/BrandSources" "$resources/BrandSources"
+/usr/bin/ditto "$package_directory/Resources/DistributionLogos" "$resources/DistributionLogos"
 install -m 0444 "$package_directory/Design/Assets/MacBookPowerButton.png" "$resources/MacBookPowerButton.png"
 install -m 0444 "$package_directory/Design/Assets/MacDesktopPowerButton.png" "$resources/MacDesktopPowerButton.png"
 mkdir -p "$resources/RecoveryTemplate"

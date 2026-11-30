@@ -60,6 +60,19 @@ public struct DistributionDescriptor: Identifiable, Hashable, Sendable {
   public let payloadLayouts: [PayloadLayout]
   public let capabilities: Capabilities
   public let availability: Availability
+  /// A few words under the name in the chooser's list ("Rolling, hands
+  /// on"), or nil for `tileSubtitle`.
+  public let summary: String?
+  /// One or two sentences when the chooser features this entry as its hero
+  /// card, or nil.
+  public let pitch: String?
+  /// Whether the Encryption option starts on. Every entry but Omarchy
+  /// starts off.
+  public let encryptsByDefault: Bool
+  /// A PNG under `Resources/DistributionLogos/`, used only where the
+  /// project's terms allow it and recorded in the brand manifest; nil
+  /// draws the monogram.
+  public let logo: String?
 
   /// `defaultDesktop` nil takes the first desktop. `desktops` must not be
   /// empty; the registry tests check every entry.
@@ -68,7 +81,9 @@ public struct DistributionDescriptor: Identifiable, Hashable, Sendable {
     tileSubtitle: String? = nil, desktops: [DesktopDescriptor],
     defaultDesktop: AuroraDesktop? = nil, noticeMarkdown: String,
     legacyTitles: [String] = [], payloadLayouts: [PayloadLayout] = [],
-    capabilities: Capabilities = [.desktopChoice], availability: Availability
+    capabilities: Capabilities = [.desktopChoice], availability: Availability,
+    summary: String? = nil, pitch: String? = nil, encryptsByDefault: Bool = false,
+    logo: String? = nil
   ) {
     self.distribution = distribution
     self.title = title
@@ -81,6 +96,10 @@ public struct DistributionDescriptor: Identifiable, Hashable, Sendable {
     self.payloadLayouts = payloadLayouts
     self.capabilities = capabilities
     self.availability = availability
+    self.summary = summary
+    self.pitch = pitch
+    self.encryptsByDefault = encryptsByDefault
+    self.logo = logo
   }
 
   public var id: String { distribution.rawValue }

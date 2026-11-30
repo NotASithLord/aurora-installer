@@ -9,5 +9,6 @@ extension DistributionDescriptor {
       "Aurora, based on Debian testing, is not provided or endorsed by the Debian project. "
       + "Debian is a registered trademark owned by Software in the Public Interest, Inc.",
     payloadLayouts: [.init("debian-btrfs-v1", filesystem: "btrfs")],
-    availability: .developerOnly)
+    availability: .developerOnly,
+    summary: "Testing branch")
 }

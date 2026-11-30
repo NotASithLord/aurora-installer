@@ -10,11 +10,18 @@ enum InstallerResources {
     static var debugDirectories = [URL]()
   #endif
 
-  static func png(_ name: String) -> URL? {
-    if let url = Bundle.main.url(forResource: name, withExtension: "png") { return url }
+  /// `name.png` in the bundle's resources, or in `subdirectory` of them.
+  static func png(_ name: String, in subdirectory: String? = nil) -> URL? {
+    if let url = Bundle.main.url(
+      forResource: name, withExtension: "png", subdirectory: subdirectory)
+    {
+      return url
+    }
     #if DEBUG
       for directory in debugDirectories {
-        let url = directory.appendingPathComponent(name + ".png")
+        var url = directory
+        if let subdirectory { url = url.appendingPathComponent(subdirectory) }
+        url = url.appendingPathComponent(name + ".png")
         if FileManager.default.fileExists(atPath: url.path) { return url }
       }
     #endif

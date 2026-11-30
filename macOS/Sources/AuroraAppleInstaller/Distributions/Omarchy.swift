@@ -10,7 +10,10 @@ extension DistributionDescriptor {
       + "provided or endorsed by the Omarchy project.",
     legacyTitles: ["Omarchy"],
     payloadLayouts: [.init("alarm-btrfs-v1", filesystem: "btrfs")],
-    availability: omarchyAvailability)
+    availability: omarchyAvailability,
+    summary: "Hyprland, keyboard first",
+    pitch: "A beautiful, keyboard-first desktop on Arch and Hyprland. Set up and ready to go.",
+    encryptsByDefault: true, logo: "omarchy")
 }
 
 #if AURORA_ENABLE_OMARCHY

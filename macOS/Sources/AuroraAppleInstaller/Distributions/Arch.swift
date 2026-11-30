@@ -10,5 +10,6 @@ extension DistributionDescriptor {
     payloadLayouts: [
       .init("alarm-ext4-v1", filesystem: "ext4"), .init("alarm-btrfs-v1", filesystem: "btrfs"),
     ],
-    availability: .everyone)
+    availability: .everyone,
+    summary: "Rolling, hands on")
 }

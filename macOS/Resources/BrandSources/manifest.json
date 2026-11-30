@@ -24,5 +24,12 @@
     "adaptation_license": "The downscaled copy is shared under CC BY-SA 4.0 as well",
     "transformation": "Downscaled to 640x400, full screenshot retained; magick SOURCE -resize 640x -strip OUTPUT",
     "sha256": "94a4fb9fc0c67fb13eb21ba7b10eeb3b218d88852a20b0374eaf4b576d8fe01c"
+  },
+  "DistributionLogos/omarchy.png": {
+    "source": "aurora-silicon/omarchy-mac Packaging/IconPack-Original-Osaka-Jade (512 px export)",
+    "attribution": "Omarchy Mac (Aurora Silicon)",
+    "license": "Aurora Silicon's own Omarchy Mac artwork; usage confirmed by Ryan on 2026-12-01 (INSTALLER-UI lane, ORCH5 00:04)",
+    "sha256": "5b8bebb201e3dcfc74376ff49bb0f68eb4a0c6fcc7fe7b6aa5ca13a518f04b46",
+    "description": "Omarchy's mark on its chooser card. Other distributions keep monograms until their projects' terms are recorded here."
   }
 }

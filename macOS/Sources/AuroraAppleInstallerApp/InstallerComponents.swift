@@ -335,41 +335,30 @@ struct TechnicalDetailText: View {
 }
 
 extension EnvironmentValues {
-  /// Offscreen renders can't capture Liquid Glass, so they draw the bordered
-  /// style macOS 15 uses. The app never sets this.
+  /// Kept for the screenshot harness, which sets it: the installer's own
+  /// button style draws the same in an offscreen render and in the window.
   @Entry var installerDrawsBorderedButtons = false
 }
 
-/// Glass on macOS 26, bordered before it. A prominent button is the one
-/// default action on its page or sheet, filled with the accent colour.
+/// The installer's buttons in the flavour's colours (`InstallerButtonStyle`).
+/// A prominent button is the one default action on its page or sheet.
 struct AuroraButtonChrome: ViewModifier {
   var prominent = false
-  @Environment(\.installerDrawsBorderedButtons) private var bordered
 
   func body(content: Content) -> some View {
-    if #available(macOS 26.0, *), !bordered {
-      if prominent {
-        content.buttonStyle(.glassProminent)
-      } else {
-        content.buttonStyle(.glass)
-      }
-    } else if prominent {
-      content.buttonStyle(.borderedProminent)
-    } else {
-      content.buttonStyle(.bordered)
-    }
+    content.buttonStyle(InstallerButtonStyle(role: prominent ? .primary : .secondary))
   }
 }
 
 extension View {
   func auroraPrimaryButton(size: ControlSize = .extraLarge) -> some View {
-    controlSize(size).modifier(AuroraButtonChrome(prominent: true))
+    controlSize(size).buttonStyle(InstallerButtonStyle(role: .primary))
   }
   func auroraSecondaryButton(size: ControlSize = .extraLarge) -> some View {
-    controlSize(size).modifier(AuroraButtonChrome())
+    controlSize(size).buttonStyle(InstallerButtonStyle(role: .secondary))
   }
   func auroraDangerButton(size: ControlSize = .extraLarge) -> some View {
-    auroraSecondaryButton(size: size).tint(.red)
+    controlSize(size).buttonStyle(InstallerButtonStyle(role: .destructive))
   }
 }
 

@@ -359,9 +359,13 @@ extension View {
 
 struct BrandImage: View {
   let name: String
-  init(_ name: String) { self.name = name }
+  var subdirectory: String?
+  init(_ name: String, in subdirectory: String? = nil) {
+    self.name = name
+    self.subdirectory = subdirectory
+  }
   var body: some View {
-    if let url = InstallerResources.png(name),
+    if let url = InstallerResources.png(name, in: subdirectory),
       let image = NSImage(contentsOf: url)
     {
       Image(nsImage: image).resizable().interpolation(.high).scaledToFit()
