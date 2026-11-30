@@ -1,7 +1,7 @@
 Third-party notices: Omarchy flavour of the Aurora Installer
 
 1. ttfx (https://github.com/omacom-io/ttfx, commit 14ed2742596f0056b13e25d14a83ea851adc2294).
-   OmarchyLogoAnimation.swift ports its colorshift effect to Swift.
+   OmarchyLogoAnimation.swift and OmarchyLaserEtch.swift port its colorshift and laseretch effects to Swift.
 
 MIT License
 

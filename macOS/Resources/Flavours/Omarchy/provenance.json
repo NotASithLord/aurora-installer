@@ -103,6 +103,24 @@
       "modified": false
     },
     {
+      "file": "macOS/Sources/AuroraAppleInstallerApp/Flavours/Omarchy/OmarchyLaserEtch.swift",
+      "what": "Swift port of ttfx's laseretch effect (recursive-backtracker etch order, laser beam, sparks, cool gradient); seeded generator instead of ttfx's RNG",
+      "source_repo": "https://github.com/omacom-io/ttfx",
+      "source_path": "src/effects/laseretch.rs, src/utils/spanning_tree.rs (RecursiveBacktracker)",
+      "source_commit": "14ed2742596f0056b13e25d14a83ea851adc2294",
+      "licence": "MIT (Copyright (c) 2026 37signals / omacom-io; Copyright (c) 2023 ChrisBuilds, TerminalTextEffects)",
+      "modified": true
+    },
+    {
+      "file": "macOS/Sources/AuroraAppleInstallerApp/Flavours/Omarchy/OmarchyLaserEtch.swift",
+      "what": "Effect parameters of the x86 installer's logo reveal: laseretch --final-gradient-stops 2, --frame-rate 520 (render_finish)",
+      "source_repo": "https://github.com/omacom/omarchy-iso",
+      "source_path": "configs/airootfs/usr/local/bin/omarchy-install-dashboard",
+      "source_commit": "0f848c0a95445cc55b5a670348f50f706da091e6",
+      "licence": "MIT (Copyright (c) 2026 Anton Hvornum), repository LICENSE; parameters only, no code copied",
+      "modified": false
+    },
+    {
       "file": "macOS/Sources/AuroraAppleInstallerApp/Flavours/Omarchy/OmarchyPalette.swift",
       "what": "Osaka Jade terminal colours color2 #549e6a, color10 #63b07a, color6 #2DD5B7",
       "source_repo": "https://github.com/basecamp/omarchy",

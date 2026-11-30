@@ -19,6 +19,10 @@ import SwiftUI
 /// logo's centre, so colour waves run in from the edges; once settled, each
 /// character finishes its cycle and fades in 8 steps to the final colour.
 ///
+/// By default the logo first appears with `OmarchyLaserEtch`, the effect the
+/// x86 installer's dashboard reveals the same logo with (`reveal: false`
+/// skips it).
+///
 /// Omarchy's ANSI 2, 10, 6, 10 become Osaka Jade colours (`Style.jade`), or
 /// the theme's own terminal colours (`Style.osakaJadeTerminal`). The block
 /// characters (▄ ▀ █) are drawn as cell rectangles, so the art is crisp at
@@ -46,17 +50,21 @@ struct OmarchyLogoAnimation: View {
   var style: Style = .jade
   /// Draw the dark terminal well behind the logo.
   var showsWell = true
+  /// Reveal the logo first with the x86 installer's laser etch
+  /// (`OmarchyLaserEtch`, about 2 s), then shimmer.
+  var reveal = true
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var start = Date()
   @State private var settledAt: Date?
   /// The settle fade has finished: draw the final frame and stop.
   @State private var isDone = false
+  @State private var revealed = false
 
   // MARK: The art and the effect's numbers
 
   /// basecamp/omarchy logo.txt (MIT, © David Heinemeier Hansson), verbatim.
-  static let logo: [String] = [
+  nonisolated static let logo: [String] = [
     "                 ▄▄▄",
     " ▄█████▄    ▄███████████▄    ▄███████   ▄███████   ▄███████   ▄█   █▄    ▄█   █▄",
     "███   ███  ███   ███   ███  ███   ███  ███   ███  ███   ███  ███   ███  ███   ███",
@@ -68,15 +76,15 @@ struct OmarchyLogoAnimation: View {
     " ▀█████▀    ▀█   ███   █▀   ███   █▀   ███   ███  ███████▀   ███   █▀    ▀█████▀",
     "                                       ███   █▀",
   ]
-  static let columns = logo.map(\.count).max() ?? 81
-  static let rows = logo.count
+  nonisolated static let columns = logo.map(\.count).max() ?? 81
+  nonisolated static let rows = logo.count
 
   static let frameRate = 60.0
   static let gradientSteps = 12
   static let gradientFrames = 3
   static let finalSteps = 8
   /// A terminal cell's width over its height.
-  static let cellAspect: CGFloat = 0.5
+  nonisolated static let cellAspect: CGFloat = 0.5
 
   /// One drawn character: its cell, its shape and where it starts the loop.
   struct Glyph: Sendable {
@@ -120,7 +128,7 @@ struct OmarchyLogoAnimation: View {
   /// ttfx Gradient::new: integer steps with floor-divided deltas, each
   /// pair's start skipped after the first, the end appended; `loops` adds
   /// the first stop again at the end.
-  static func spectrum(_ stops: [UInt32], steps: Int, loops: Bool) -> [UInt32] {
+  nonisolated static func spectrum(_ stops: [UInt32], steps: Int, loops: Bool) -> [UInt32] {
     guard let first = stops.first else { return [] }
     if stops.count == 1 { return Array(repeating: first, count: steps) }
     let all = loops ? stops + [first] : stops
@@ -138,11 +146,11 @@ struct OmarchyLogoAnimation: View {
     return result
   }
 
-  private static func channels(_ hex: UInt32) -> [Int] {
+  nonisolated private static func channels(_ hex: UInt32) -> [Int] {
     [Int((hex >> 16) & 0xFF), Int((hex >> 8) & 0xFF), Int(hex & 0xFF)]
   }
 
-  private static func floorDivide(_ value: Int, _ divisor: Int) -> Int {
+  nonisolated private static func floorDivide(_ value: Int, _ divisor: Int) -> Int {
     let quotient = value / divisor
     return (value % divisor != 0 && (value < 0) != (divisor < 0)) ? quotient - 1 : quotient
   }
@@ -153,11 +161,21 @@ struct OmarchyLogoAnimation: View {
     let loop = Self.spectrum(style.shimmer, steps: Self.gradientSteps, loops: true)
     let glyphs = Self.glyphs(spectrumCount: loop.count)
     let still = reduceMotion || isDone
-    TimelineView(.animation(minimumInterval: 1 / Self.frameRate, paused: still)) { timeline in
-      Canvas { context, size in
-        draw(
-          in: &context, size: size, glyphs: glyphs, loop: loop,
-          frame: still ? nil : frame(at: timeline.date))
+    Group {
+      if reveal && !revealed && !reduceMotion {
+        OmarchyLaserEtch(settle: style.settle) {
+          start = Date()
+          revealed = true
+        }
+      } else {
+        TimelineView(.animation(minimumInterval: 1 / Self.frameRate, paused: still)) {
+          timeline in
+          Canvas { context, size in
+            draw(
+              in: &context, size: size, glyphs: glyphs, loop: loop,
+              frame: still ? nil : frame(at: timeline.date))
+          }
+        }
       }
     }
     .aspectRatio(
