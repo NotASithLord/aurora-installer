@@ -29,7 +29,7 @@ A distribution is data: one `DistributionDescriptor` in its own file and one lin
 ## Assets
 
 - Desktop screenshots are PNGs in `Resources/` named by the descriptor's `screenshot`. Each needs a `Resources/BrandSources/manifest.json` entry (source, sha256, attribution, license, transformation) and a credit line in About Aurora Installer (`TrademarkNotice`). `DistributionNoticeTests` lists the bundled images, so update it too.
-- Tiles show a monogram (the first letter of `shortTitle`), never an upstream logo. Do not add a project logo or icon without the owner's written permission recorded in the manifest; `Packaging/DistributionIcons/provenance.json` records that no project marks are used.
+- A tile shows the descriptor's `logo` (`Resources/DistributionLogos/<logo>.png`, `<logo>@2x.png`, and `<logo>-dark.png` when the project's terms ask for a dark-background variant) only where the project's trademark or logo terms allow it; otherwise `logo` is nil and the tile draws a monogram (the first letter of `shortTitle`). Every logo file needs a `Resources/BrandSources/manifest.json` entry (source, source_sha256, sha256, attribution, license, license_basis with the policy URL, condition, transformation) and a credit line in `TrademarkNotice`; `DistributionNoticeTests` lists the files. Scale only: no recolouring, cropping or redrawing beyond what the project's guidelines prescribe. Record a refused or unasked mark under `DistributionLogos: not used`. Startup volume icons stay Aurora's (`Packaging/DistributionIcons/provenance.json`).
 
 ## Legal notice rules
 

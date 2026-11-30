@@ -1,4 +1,5 @@
 extension DistributionDescriptor {
+  /// The NixOS logomark is CC BY 4.0 (NixOS/branding); credited in About.
   public static let nixos = DistributionDescriptor(
     distribution: .nixos, title: "Aurora NixOS", shortTitle: "NixOS",
     desktops: [.kde, .gnome, .minimal],
@@ -9,5 +10,5 @@ extension DistributionDescriptor {
     ],
     capabilities: [.desktopChoice, .requiresPortableGRUB],
     availability: .everyone,
-    summary: "Declarative")
+    summary: "Declarative", logo: "nixos")
 }

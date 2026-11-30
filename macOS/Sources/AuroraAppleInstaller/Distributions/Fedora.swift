@@ -1,5 +1,7 @@
 extension DistributionDescriptor {
-  /// Fedora's Remix mark follows the brand: "<name> Fedora Remix".
+  /// Fedora's Remix mark follows the brand: "<name> Fedora Remix". The tile
+  /// shows the Fedora Remix secondary mark, which Fedora lets content derived
+  /// in part from Fedora use without permission; never the Fedora logo.
   public static let fedora = DistributionDescriptor(
     distribution: .fedora, title: "Aurora Fedora Remix", shortTitle: "Fedora Remix",
     desktops: [.kde, .gnome, .minimal], defaultDesktop: .gnome,
@@ -11,5 +13,5 @@ extension DistributionDescriptor {
     legacyTitles: ["Fedora Aurora Remix"],
     payloadLayouts: [.init("fedora-btrfs-v1", filesystem: "btrfs")],
     availability: .everyone,
-    summary: "Polished, up to date")
+    summary: "Polished, up to date", logo: "fedora")
 }

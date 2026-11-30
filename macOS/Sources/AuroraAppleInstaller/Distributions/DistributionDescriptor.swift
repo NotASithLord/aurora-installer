@@ -69,9 +69,11 @@ public struct DistributionDescriptor: Identifiable, Hashable, Sendable {
   /// Whether the Encryption option starts on. Every entry but Omarchy
   /// starts off.
   public let encryptsByDefault: Bool
-  /// A PNG under `Resources/DistributionLogos/`, used only where the
-  /// project's terms allow it and recorded in the brand manifest; nil
-  /// draws the monogram.
+  /// A PNG under `Resources/DistributionLogos/` (`<logo>.png` and
+  /// `<logo>@2x.png`), used only where the project's terms allow it and
+  /// recorded in the brand manifest; nil draws the monogram. A
+  /// `<logo>-dark.png` beside it is the variant those terms ask for on dark
+  /// backgrounds and replaces it in the dark appearance.
   public let logo: String?
 
   /// `defaultDesktop` nil takes the first desktop. `desktops` must not be
@@ -104,7 +106,7 @@ public struct DistributionDescriptor: Identifiable, Hashable, Sendable {
 
   public var id: String { distribution.rawValue }
   public var supportsDesktop: Bool { capabilities.contains(.desktopChoice) }
-  /// The tile's lettermark. Upstream logos are not used.
+  /// The tile's lettermark, drawn when `logo` is nil.
   public var monogram: String { String(shortTitle.prefix(1)) }
   /// One signed profile per desktop: `<distribution>-<desktop>`.
   public var profileIDs: [String] {
