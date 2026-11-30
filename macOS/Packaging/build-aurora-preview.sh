@@ -22,16 +22,13 @@ case "$flavour" in
     bundle_id=org.aurorasilicon.omarchy-installer.preview
     executable=OmarchyMacInstallerPreview
     icon="$root/Resources/Flavours/Omarchy/OmarchyInstaller.icns"
-    if [[ ! -f $icon ]]; then
-      echo "No Omarchy icon at $icon yet; using Aurora's." >&2
-      icon="$root/Packaging/AuroraInstaller.icns"
-    fi
     ;;
   *)
     echo "Unknown AURORA_FLAVOUR: $flavour (aurora or omarchy)" >&2
     exit 1
     ;;
 esac
+[[ -f $icon ]] || { echo "Missing app icon: $icon" >&2; exit 1; }
 export AURORA_FLAVOUR="$flavour"
 "$runner" swift-package build --package-path "$root" --configuration "$configuration"
 binary="$(cd "$root" && xcrun swift build --configuration "$configuration" --show-bin-path)/AuroraAppleInstallerApp"
