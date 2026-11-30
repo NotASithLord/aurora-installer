@@ -4,7 +4,9 @@ import SwiftUI
 
 /// The Space screen's one card: what macOS keeps and what the new system
 /// gets in two big numbers, the Light, Balanced and Half presets between
-/// them, and the disk as a two-part bar whose boundary is the handle. Drag
+/// them on the numbers' centre line (mockup Space), and the disk as a
+/// two-part bar whose boundary is the handle. The bar grows taller when the
+/// window has room (`SpaceSplitBar.height` to `maxHeight`). Drag
 /// the boundary, click a preset, or focus the bar and press the arrow keys.
 /// The size is checked (`onSizeChosen`) when a drag ends.
 struct SpaceSplitCard: View {
@@ -27,10 +29,11 @@ struct SpaceSplitCard: View {
   var body: some View {
     InstallerCard {
       VStack(alignment: .leading, spacing: Space.l) {
-        HStack(alignment: .bottom, spacing: Space.l) {
+        HStack(alignment: .spaceFigureLine, spacing: Space.l) {
           figure("macOS keeps", bytes: macOSBytes, accent: false, alignment: .leading)
           Spacer(minLength: Space.m)
           presets
+            .alignmentGuide(.spaceFigureLine) { $0[VerticalAlignment.center] }
           Spacer(minLength: Space.m)
           figure("\(targetName) gets", bytes: shownBytes, accent: true, alignment: .trailing)
         }
@@ -68,6 +71,7 @@ struct SpaceSplitCard: View {
         .foregroundStyle(accent ? flavour.palette.accent.color : flavour.palette.text.color)
         .lineLimit(1)
         .minimumScaleFactor(0.6)
+        .alignmentGuide(.spaceFigureLine) { $0[VerticalAlignment.center] }
     }
     .accessibilityElement(children: .combine)
   }
@@ -159,7 +163,10 @@ struct SpaceSplitBar: View {
   @State private var hovered = false
   @FocusState private var focused: Bool
 
+  /// The bar's height when the window is short; it grows to `maxHeight`
+  /// when there is room.
   static let height: CGFloat = 56
+  static let maxHeight: CGFloat = 112
   private static let handleWidth: CGFloat = 14
 
   private var total: Double { Double(max(1, macOSBytes + newBytes)) }
@@ -184,7 +191,7 @@ struct SpaceSplitBar: View {
       }
     }
     .coordinateSpace(.named("space-bar"))
-    .frame(height: Self.height)
+    .frame(minHeight: Self.height, maxHeight: Self.maxHeight)
     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     .focusable()
     .focused($focused)
@@ -257,7 +264,8 @@ struct SpaceSplitBar: View {
         }
       }
     }
-    .frame(width: Self.handleWidth, height: Self.height)
+    .frame(width: Self.handleWidth)
+    .frame(maxHeight: .infinity)
     .contentShape(Rectangle().inset(by: -6))
     .onHover { inside in
       hovered = inside && isEnabled
@@ -293,5 +301,18 @@ struct MovingHatch: View {
     }
     .allowsHitTesting(false)
     .accessibilityHidden(true)
+  }
+}
+
+extension VerticalAlignment {
+  /// The Space card's number row: the big numbers' centres and the preset
+  /// chips' centre share one line.
+  fileprivate enum SpaceFigureLine: AlignmentID {
+    static func defaultValue(in context: ViewDimensions) -> CGFloat {
+      context[VerticalAlignment.center]
+    }
+  }
+  fileprivate static var spaceFigureLine: VerticalAlignment {
+    VerticalAlignment(SpaceFigureLine.self)
   }
 }
