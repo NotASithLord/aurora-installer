@@ -249,7 +249,10 @@ struct OnePageInstallerView: View {
         existingInstallation: session.existingInstallationChannel != nil),
       step: flowStep, title: pageTitle,
       centersContent: pageContentAlignment == .center,
-      scrolls: isPartitions || isReview
+      scrolls: isPartitions || isReview || isSpace,
+      // Space fills the room between the title and the footer (the bar
+      // grows), so the page has no empty half (ORCH5 12-01 09:33).
+      grows: isSpace
     ) {
       VStack(alignment: .leading, spacing: Space.l) { stage }
         .id(pageKey)
@@ -363,6 +366,14 @@ struct OnePageInstallerView: View {
     case .awaitingInstall: true
     default: false
     }
+  }
+
+  /// The Space screen (the bar and presets) is on screen.
+  private var isSpace: Bool {
+    if case .planReview(let plan, _) = session.phase {
+      return !showsReview && Self.usesSpaceScreen(plan)
+    }
+    return false
   }
 
   private var isPartitions: Bool {

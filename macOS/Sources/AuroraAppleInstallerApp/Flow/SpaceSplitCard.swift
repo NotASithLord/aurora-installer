@@ -166,7 +166,7 @@ struct SpaceSplitBar: View {
   /// The bar's height when the window is short; it grows to `maxHeight`
   /// when there is room.
   static let height: CGFloat = 56
-  static let maxHeight: CGFloat = 112
+  static let maxHeight: CGFloat = 240
   private static let handleWidth: CGFloat = 14
 
   private var total: Double { Double(max(1, macOSBytes + newBytes)) }
