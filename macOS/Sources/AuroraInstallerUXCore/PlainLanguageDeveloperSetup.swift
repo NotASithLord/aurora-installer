@@ -50,6 +50,16 @@
     public static let developerStepInstall = "Install"
     public static let developerStepFinish = "Finish"
 
+    /// Ready to install's fixed row while Developer mode is on: only a
+    /// Developer mode install writes the startup policy that permits the
+    /// host proxy. Normal installs keep secure boot enforced.
+    public static let developerStartupSecurityTitle = "Startup security"
+    public static let developerStartupSecurityValue = "Allows a USB host proxy (Developer mode)"
+    public static let developerStartupSecurityCaption = "Normal installs don’t allow this."
+    /// The same statement as one line, for a flavour without Ready to install.
+    public static let developerStartupSecurityLine =
+      "Startup security: allows a USB host proxy (Developer mode)"
+
     // MARK: Easter eggs
 
     // Hidden, harmless, never announced: see the installer-ui skill.

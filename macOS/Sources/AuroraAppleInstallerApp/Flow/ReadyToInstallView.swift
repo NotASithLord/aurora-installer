@@ -14,6 +14,9 @@ struct ReadyToInstallView<Acknowledgement: View>: View {
   /// Nil hides the Encryption row (a build or plan without the option).
   let encryption: Binding<Bool>?
   let encryptionEnabled: Bool
+  /// Developer mode adds the fixed Startup security row: only its installs
+  /// permit the host proxy. Not a choice here, so it has no toggle.
+  var developerMode = false
   var onChangeSystem: (() -> Void)?
   var onChangeSpace: (() -> Void)?
   @ViewBuilder var acknowledgement: () -> Acknowledgement
@@ -57,6 +60,10 @@ struct ReadyToInstallView<Acknowledgement: View>: View {
           labelled("macOS keeps", value: PlainLanguage.bytes(plan.macOSBytes(for: allocationBytes)))
         }
         Divider()
+        if Self.showsStartupSecurity(developerMode: developerMode) {
+          startupSecurity
+          Divider()
+        }
         VStack(alignment: .leading, spacing: Space.s) {
           SectionLabel(text: "Customise your install", accent: true)
           if let encryption {
@@ -72,6 +79,30 @@ struct ReadyToInstallView<Acknowledgement: View>: View {
       }
     }
     .foregroundStyle(flavour.palette.text.color)
+  }
+
+  /// Whether the summary carries the Startup security row.
+  static func showsStartupSecurity(developerMode: Bool) -> Bool { developerMode }
+
+  /// Developer mode's startup policy, in the developer colour.
+  private var startupSecurity: some View {
+    HStack(alignment: .firstTextBaseline, spacing: Space.m) {
+      Image(systemName: "hammer.fill").imageScale(.small)
+        .foregroundStyle(flavour.palette.developer.color).accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: Space.xxs) {
+        Text(PlainLanguage.developerStartupSecurityTitle).font(InstallerTheme.caption)
+          .foregroundStyle(flavour.palette.secondaryText.color)
+        Text(PlainLanguage.developerStartupSecurityValue).font(Font.body.weight(.semibold))
+          .fixedSize(horizontal: false, vertical: true)
+        Text(PlainLanguage.developerStartupSecurityCaption).font(InstallerTheme.caption)
+          .foregroundStyle(flavour.palette.secondaryText.color)
+      }
+      Spacer(minLength: Space.m)
+    }
+    .padding(.horizontal, Space.l).padding(.vertical, Space.m)
+    // Primary-colour text: orange text fails contrast in the light appearance.
+    .background(flavour.palette.developer.color.opacity(0.08))
+    .accessibilityElement(children: .combine)
   }
 
   private func row<Content: View>(
@@ -134,5 +165,22 @@ struct ReadyToInstallView<Acknowledgement: View>: View {
         .fixedSize(horizontal: false, vertical: true)
     }
     .accessibilityElement(children: .combine)
+  }
+}
+
+/// The Startup security statement as one line, for a flavour without Ready
+/// to install: its Space screen shows it while Developer mode is on.
+struct DeveloperStartupSecurityLine: View {
+  @Environment(\.installerFlavour) private var flavour
+
+  var body: some View {
+    HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+      Image(systemName: "hammer.fill").imageScale(.small)
+        .foregroundStyle(flavour.palette.developer.color).accessibilityHidden(true)
+      Text(PlainLanguage.developerStartupSecurityLine).font(InstallerTheme.caption)
+        .foregroundStyle(flavour.palette.text.color)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
   }
 }

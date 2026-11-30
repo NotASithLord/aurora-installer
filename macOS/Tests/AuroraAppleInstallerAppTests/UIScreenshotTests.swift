@@ -368,6 +368,16 @@
           if InstallerFlavour.current.has(.review) {
             capturePage(shots, name + "-2b-ready", session, showsReview: true)
           }
+          // Developer mode's Startup security statement: on Ready to
+          // install, or on Space in a flavour without it.
+          if scenario == .success {
+            if InstallerFlavour.current.has(.review) {
+              capturePage(
+                shots, name + "-2b-ready-devmode", session, developerMode: true, showsReview: true)
+            } else {
+              capturePage(shots, name + "-2a-space-devmode", session, developerMode: true)
+            }
+          }
         }
         session.setAcknowledged(true)
         session.approve()

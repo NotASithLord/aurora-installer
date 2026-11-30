@@ -26,6 +26,8 @@ struct OnePageInstallerView: View {
   @State private var appliedEncryptionDefault = false
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.installerFlavour) private var flavour
+  /// Set while Developer mode is on (`InstallerWindowChrome`).
+  @Environment(\.developerModeTurnOff) private var developerModeTurnOff
   private let device: MacHeaderDisplay
   /// Which channel this Mac reads. Owned by the scene so the banner always
   /// names the channel the next preparation will actually fetch; `nil` when
@@ -395,6 +397,12 @@ struct OnePageInstallerView: View {
     Self.showsActionsInline(for: session.phase)
   }
 
+  /// A flavour without Ready to install states Developer mode's startup
+  /// policy on its Space screen instead.
+  static func showsStartupSecurityLine(hasReview: Bool, developerMode: Bool) -> Bool {
+    developerMode && !hasReview
+  }
+
   static func showsActionsInline(for phase: InstallerSessionPhase) -> Bool {
     switch phase {
     case .welcome, .preparingPlan, .unsupported, .existingInstallRefused, .done, .failed: true
@@ -491,6 +499,12 @@ struct OnePageInstallerView: View {
             state: session.prefetchState,
             onRetry: session.canRetryPrefetch ? { session.retryPrefetch() } : nil
           )
+        }
+        // No Ready to install here: Space says what Developer mode allows.
+        if Self.showsStartupSecurityLine(
+          hasReview: flavour.has(.review), developerMode: developerModeTurnOff != nil)
+        {
+          DeveloperStartupSecurityLine()
         }
       }
 
@@ -796,6 +810,7 @@ struct OnePageInstallerView: View {
               get: { session.encryptLinuxDisk }, set: { session.setEncryptLinuxDisk($0) })
             : nil,
           encryptionEnabled: !locked && !session.isBusy && !session.isEditingSize,
+          developerMode: developerModeTurnOff != nil,
           onChangeSystem: locked ? nil : onChooseSystem,
           onChangeSpace: locked ? nil : { showsReview = false }
         ) {

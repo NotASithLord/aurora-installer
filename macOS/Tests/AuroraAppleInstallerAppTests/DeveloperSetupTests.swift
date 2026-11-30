@@ -1,6 +1,8 @@
 #if os(macOS)
+  import AppKit
   import AuroraAppleInstallerTrustCore
   import AuroraInstallerUXCore
+  import SwiftUI
   import XCTest
   @testable import AuroraAppleInstallerApp
 
@@ -181,6 +183,43 @@
         XCTAssertEqual(developer.link, flavour.palette.developer)
         XCTAssertNotEqual(flavour.palette.developer, flavour.palette.accent)
         XCTAssertTrue(flavour.allowsDeveloperMode)
+      }
+    }
+
+    private func readyHeight(developerMode: Bool) -> CGFloat {
+      let plan = PlanDisplay(
+        diskTotalBytes: 994_662_584_320, auroraBytes: 137_438_953_472,
+        bindingDigest: "sha256:" + String(repeating: "b", count: 64))
+      let ready = ReadyToInstallView(
+        plan: plan, target: .fedora, selection: AuroraInstallationSelection(),
+        allocationBytes: plan.auroraBytes, encryption: nil, encryptionEnabled: false,
+        developerMode: developerMode
+      ) {
+        EmptyView()
+      }
+      return NSHostingView(rootView: ready.frame(width: 640)).fittingSize.height
+    }
+
+    /// Only a Developer mode install permits the host proxy, so only then
+    /// does Ready to install (or Space, in a flavour without it) say so.
+    func testTheStartupSecurityStatementShowsOnlyInDeveloperMode() {
+      XCTAssertFalse(ReadyToInstallView<EmptyView>.showsStartupSecurity(developerMode: false))
+      XCTAssertTrue(ReadyToInstallView<EmptyView>.showsStartupSecurity(developerMode: true))
+      XCTAssertGreaterThan(readyHeight(developerMode: true), readyHeight(developerMode: false))
+      for hasReview in [false, true] {
+        XCTAssertFalse(
+          OnePageInstallerView.showsStartupSecurityLine(hasReview: hasReview, developerMode: false))
+        XCTAssertEqual(
+          OnePageInstallerView.showsStartupSecurityLine(hasReview: hasReview, developerMode: true),
+          !hasReview)
+      }
+      for text in [
+        PlainLanguage.developerStartupSecurityTitle, PlainLanguage.developerStartupSecurityValue,
+        PlainLanguage.developerStartupSecurityCaption, PlainLanguage.developerStartupSecurityLine,
+      ] {
+        XCTAssertFalse(text.contains("!"), text)
+        XCTAssertFalse(text.contains("'"), text)
+        XCTAssertFalse(text.contains("\n"), text)
       }
     }
   }
