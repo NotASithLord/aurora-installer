@@ -175,9 +175,10 @@ struct RecoveryHandoffView: View {
           Button(PlainLanguage.cancel) { showingShutdownConfirmation = false }
             .auroraSecondaryButton(size: .regular)
             .keyboardShortcut(.cancelAction)
+          // Not bound to Return: the dialog is open when the page appears,
+          // so a stray key press must never shut the Mac down.
           Button(PlainLanguage.shutdownConfirmationAction) { confirmShutdown() }
             .auroraPrimaryButton(size: .regular)
-            .keyboardShortcut(.defaultAction)
             .disabled(busy)
         }
         .padding(.top, Space.s)
