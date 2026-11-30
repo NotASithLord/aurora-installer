@@ -15,6 +15,7 @@ enum AuroraTheme {
   static let accent = AuroraStyle.color(\.accent)
   static let accentText = AuroraStyle.color(\.onAccent)
   static let link = AuroraStyle.color(\.accentText)
+  static let joiner = AuroraStyle.color(\.joiner)
   /// Form hints keep the system red, as before.
   static let danger = NSColor.systemRed
   static let caution = NSColor.systemOrange
