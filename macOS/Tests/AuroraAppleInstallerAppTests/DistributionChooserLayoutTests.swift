@@ -144,7 +144,11 @@
             XCTAssertTrue(hosted.bounds.contains(notice), "\(label): \(notice)")
             // The footer: the notice at the left, Continue at the right.
             XCTAssertLessThanOrEqual(notice.maxX, continueButton.minX, label)
-            if let hero = hosted.frames["hero"] {
+            // Branch on what is selected: a frame recorded before the
+            // selection applied can linger in `frames`.
+            if distribution.targetID == InstallerFlavour.aurora.featuredTarget,
+              let hero = hosted.frames["hero"]
+            {
               // The featured entry's first screen fits above the footer.
               XCTAssertNil(hosted.frames["choices"], label)
               XCTAssertLessThanOrEqual(hero.maxY, notice.minY, label)
