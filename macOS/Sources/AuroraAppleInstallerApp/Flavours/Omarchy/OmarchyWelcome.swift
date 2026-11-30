@@ -5,17 +5,24 @@ import SwiftUI
 /// the chooser: the pixel wordmark, "On your Mac.", the pitch, two facts,
 /// and a small terminal card. The page template around it draws the
 /// masthead, the step bar, the credit footer and Install Omarchy.
+///
+/// Two columns at every window size, as the mockup lays it out: the copy at
+/// the left, the terminal card at the right. The column is at least 720
+/// points wide, which leaves the copy about 390.
 struct OmarchyWelcome: View {
   let target: any InstallTarget
   @Environment(\.installerFlavour) private var flavour
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  static let terminalWidth: CGFloat = 300
+  static let terminalHeight: CGFloat = 220
+  /// The wordmark's width in the mockup (405 by 95 for 81 by 19 cells).
+  static let wordmarkWidth: CGFloat = 360
 
   var body: some View {
-    ViewThatFits(in: .horizontal) {
-      HStack(alignment: .center, spacing: Space.xl) {
-        copy.frame(maxWidth: .infinity, alignment: .leading)
-        terminal.frame(width: 320)
-      }
+    HStack(alignment: .center, spacing: Space.xl) {
       copy.frame(maxWidth: .infinity, alignment: .leading)
+      terminal.frame(width: Self.terminalWidth)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
   }
@@ -23,7 +30,7 @@ struct OmarchyWelcome: View {
   private var copy: some View {
     VStack(alignment: .leading, spacing: Space.m) {
       OmarchyWordmark()
-        .frame(maxWidth: 360, alignment: .leading)
+        .frame(maxWidth: Self.wordmarkWidth, alignment: .leading)
         .accessibilityLabel(target.displayName)
       Text("On your Mac.")
         .font(Font.largeTitle.weight(.bold))
@@ -63,8 +70,12 @@ struct OmarchyWelcome: View {
       Text("~ omarchy").foregroundStyle(flavour.palette.accent.color)
       Text("arch · hyprland").foregroundStyle(flavour.palette.secondaryText.color)
       Text("theme: osaka jade").foregroundStyle(flavour.palette.secondaryText.color)
-      Text("> ready when you are_").foregroundStyle(flavour.palette.text.color)
-        .padding(.top, Space.s)
+      HStack(spacing: 0) {
+        Text("> ready when you are").foregroundStyle(flavour.palette.text.color)
+        BlinkingCursor(animated: !reduceMotion)
+          .foregroundStyle(flavour.palette.accent.color)
+      }
+      .padding(.top, Space.s)
       HStack(spacing: Space.xs) {
         Rectangle().fill(flavour.palette.accent.color)
         Rectangle().fill(flavour.palette.raised.color)
@@ -75,7 +86,7 @@ struct OmarchyWelcome: View {
     }
     .font(.system(.callout, design: .monospaced))
     .padding(Space.l)
-    .frame(maxWidth: .infinity, minHeight: 220, alignment: .topLeading)
+    .frame(maxWidth: .infinity, minHeight: Self.terminalHeight, alignment: .topLeading)
     .background(
       flavour.palette.surface.color, in: RoundedRectangle(cornerRadius: InstallerTheme.cardRadius)
     )
@@ -84,6 +95,24 @@ struct OmarchyWelcome: View {
         .strokeBorder(flavour.palette.border.color)
     }
     .accessibilityHidden(true)
+  }
+}
+
+/// The terminal card's "_", blinking every 1.1 s as in the mockup; still
+/// with Reduce Motion or in settled artwork (the screenshot harness).
+private struct BlinkingCursor: View {
+  var animated: Bool
+  @Environment(\.installerArtworkSettled) private var settled
+
+  static let period: TimeInterval = 1.1
+
+  var body: some View {
+    TimelineView(.animation(minimumInterval: Self.period / 2, paused: !animated || settled)) {
+      context in
+      let phase = context.date.timeIntervalSinceReferenceDate
+        .truncatingRemainder(dividingBy: Self.period)
+      Text("_").opacity(!animated || settled || phase < Self.period / 2 ? 1 : 0)
+    }
   }
 }
 

@@ -17,6 +17,7 @@ struct OmarchyWordmark: View {
 
   @Environment(\.colorScheme) private var colorScheme
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.installerArtworkSettled) private var settled
   @State private var start = Date()
 
   /// 81 × 19 cells, sampled from the site's OpenGraph image.
@@ -71,7 +72,7 @@ struct OmarchyWordmark: View {
   /// The glint's peak: brightness(1.35), at 80 % of each period.
   static let glintPeak = 1.35
 
-  private var isStill: Bool { !animated || reduceMotion }
+  private var isStill: Bool { !animated || reduceMotion || settled }
 
   var body: some View {
     TimelineView(.animation(minimumInterval: 1.0 / 60, paused: isStill)) { timeline in
@@ -146,6 +147,14 @@ struct OmarchyWordmark: View {
     let eased = rise * rise * (3 - 2 * rise)
     return 1 + (glintPeak - 1) * eased
   }
+}
+
+extension EnvironmentValues {
+  /// Draw animated artwork (the Omarchy wordmark's cascade, the terminal
+  /// cursor) at its final frame. The screenshot harness sets it: it
+  /// captures a fraction of a second after layout, mid-cascade, when only
+  /// the wordmark's pale top rows have faded in.
+  @Entry var installerArtworkSettled: Bool = false
 }
 
 #Preview("Wordmark, dark") {

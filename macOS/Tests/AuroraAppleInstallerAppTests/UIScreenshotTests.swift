@@ -71,11 +71,25 @@
           })
       }
 
+      // A flavour that offers one target (Omarchy) never shows a list of
+      // distributions, in Developer mode too: its per-distribution chooser
+      // shots and the preview chooser fixture are listed as skipped.
+      let singleTarget = Self.isSingleTargetFlavour
+      let singleTargetReason =
+        "skipped: the \(flavour.id.rawValue) flavour offers one target and never shows a distribution list"
+
       // The chooser as the window composes it, Developer mode badge included:
       // another selection opens the full list.
       for distribution in AuroraDistribution.allCases {
         for developerMode in [false, true] {
           let name = "chooser-\(distribution.rawValue)-dev-\(developerMode ? "on" : "off")"
+          guard !singleTarget else {
+            screens.append(
+              Screen(
+                name: name, notes: [singleTargetReason], framing: .skipped,
+                build: { _ in AnyView(EmptyView()) }))
+            continue
+          }
           var shown = flavour.offered(from: DeveloperMode.distributions(isOn: developerMode))
           var notes = [String]()
           if !shown.contains(where: { $0.distribution == distribution }) {
@@ -173,6 +187,13 @@
       }
 
       for screen in visualPreviewScreens {
+        if singleTarget, screen == "chooser" {
+          screens.append(
+            Screen(
+              name: "preview-\(screen)", notes: [singleTargetReason], framing: .skipped,
+              build: { _ in AnyView(EmptyView()) }))
+          continue
+        }
         var notes = [String]()
         if ["loading", "install", "recovery"].contains(screen) { notes.append(nativeSpinner) }
         screens.append(
@@ -223,7 +244,19 @@
       return screens
     }
 
-    /// The window's content as the app's `WindowGroup` composes it.
+    /// Whether this build's flavour offers a single target, with Developer
+    /// mode on or off: it then has a welcome instead of a chooser.
+    static var isSingleTargetFlavour: Bool {
+      let flavour = InstallerFlavour.current
+      return [false, true].allSatisfy { developerMode in
+        flavour.isSingleTarget(
+          flavour.offered(from: DeveloperMode.distributions(isOn: developerMode)))
+      }
+    }
+
+    /// The window's content as the app's `WindowGroup` composes it. Animated
+    /// artwork draws its final frame: the capture comes a fraction of a
+    /// second after layout, before the wordmark's cascade has finished.
     static func window<Content: View>(
       developerMode: Bool, @ViewBuilder _ content: () -> Content
     ) -> some View {
@@ -231,6 +264,7 @@
         content()
       }
       .installerWindowStyle()
+      .environment(\.installerArtworkSettled, true)
     }
 
     // MARK: Tests
