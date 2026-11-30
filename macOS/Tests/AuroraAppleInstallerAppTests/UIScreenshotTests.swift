@@ -106,6 +106,52 @@
         }
       }
 
+      // Developer mode's own first screen: every mode, the Custom stub
+      // field, and the live build, where only Install is available today.
+      let developerBackends: [(String, any DeveloperSetupBackend)] = [
+        ("", SimulatedDeveloperSetup()), ("live-", LiveDeveloperSetup()),
+      ]
+      for (prefix, backend) in developerBackends {
+        for mode in DeveloperBootMode.allCases {
+          screens.append(
+            Screen(name: "developer-setup-\(prefix)\(mode.rawValue)", notes: [textFields]) { _ in
+              AnyView(
+                Self.window(developerMode: true) {
+                  DeveloperSetupView(
+                    device: .simulation, channel: InstallerSimulationEnvironment.launchChannel,
+                    backend: backend, initialMode: mode, onContinue: { _ in }, onErase: {})
+                })
+            })
+        }
+      }
+      screens.append(
+        Screen(name: "developer-setup-custom-stub", notes: [textFields]) { _ in
+          AnyView(
+            Self.window(developerMode: true) {
+              DeveloperSetupView(
+                device: .simulation, channel: InstallerSimulationEnvironment.launchChannel,
+                backend: SimulatedDeveloperSetup(), initialStub: .custom, initialCustomStub: "26.6",
+                onContinue: { _ in }, onErase: {})
+            })
+        })
+
+      // About and Legal and Trademarks, in both flavours whichever this
+      // build is.
+      for flavour in [InstallerFlavour.aurora, .omarchy] {
+        screens.append(
+          Screen(name: "about-\(flavour.id.rawValue)", framing: .fixed(InstallerAboutView.size)) {
+            _ in
+            AnyView(
+              InstallerAboutView(shortVersion: "0.1", buildVersion: "2611301059")
+                .environment(\.installerFlavour, flavour))
+          })
+        screens.append(
+          Screen(name: "legal-\(flavour.id.rawValue)", framing: .fixed(LegalNoticesView.size)) {
+            _ in
+            AnyView(LegalNoticesView().environment(\.installerFlavour, flavour))
+          })
+      }
+
       for screen in visualPreviewScreens {
         var notes = [String]()
         if ["loading", "install", "recovery"].contains(screen) { notes.append(nativeSpinner) }

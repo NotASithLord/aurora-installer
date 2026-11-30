@@ -92,6 +92,8 @@ protocol FlavourArtwork: Sendable {
   @MainActor func installing() -> AnyView
   /// A mark in every footer ("Powered by Aurora"), or nil.
   @MainActor func footerMark() -> AnyView?
+  /// A card above About's Legal button ("Built on Aurora"), or nil.
+  @MainActor func aboutCard() -> AnyView?
 }
 
 extension FlavourArtwork {
@@ -101,6 +103,7 @@ extension FlavourArtwork {
   { nil }
   @MainActor func installing() -> AnyView { AnyView(InstallingCanary()) }
   @MainActor func footerMark() -> AnyView? { nil }
+  @MainActor func aboutCard() -> AnyView? { nil }
 }
 
 /// Aurora's own artwork: the defaults.

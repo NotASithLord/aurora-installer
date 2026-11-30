@@ -22,4 +22,8 @@ struct OmarchyArtwork: FlavourArtwork {
   @MainActor func footerMark() -> AnyView? {
     AnyView(OmarchyCredit())
   }
+
+  @MainActor func aboutCard() -> AnyView? {
+    AnyView(BuiltOnAuroraCard())
+  }
 }

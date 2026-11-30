@@ -411,13 +411,7 @@ struct AuroraAppleInstallerApp: App {
         InstallerLogMenuItem()
         Divider()
       }
-      CommandGroup(replacing: .appInfo) {
-        Button("About Aurora Installer") {
-          NSApplication.shared.orderFrontStandardAboutPanel(options: [
-            .credits: TrademarkNotice.credits
-          ])
-        }
-      }
+      InstallerAboutCommands()
       #if DEBUG || AURORA_PLAYGROUND
         if isSimulation {
           CommandMenu("Simulation") {
@@ -537,6 +531,25 @@ struct AuroraAppleInstallerApp: App {
     }
     .defaultSize(width: 780, height: 480)
     // The Window menu's own item, with ⌘L, opens it.
+    .commandsRemoved()
+
+    // About and Legal and Trademarks: fixed-size windows opened from the
+    // app menu, the Help menu and About's button.
+    Window("About \(InstallerFlavour.current.productName)", id: InstallerAboutView.windowID) {
+      InstallerAboutView()
+        .preferredColorScheme(previewColorScheme)
+    }
+    .windowResizability(.contentSize)
+    .windowStyle(.hiddenTitleBar)
+    .restorationBehavior(.disabled)
+    .commandsRemoved()
+
+    Window(PlainLanguage.legalWindowTitle, id: LegalNoticesView.windowID) {
+      LegalNoticesView()
+        .preferredColorScheme(previewColorScheme)
+    }
+    .windowResizability(.contentSize)
+    .restorationBehavior(.disabled)
     .commandsRemoved()
   }
 
