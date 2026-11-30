@@ -174,7 +174,7 @@ struct DeveloperSetupView: View {
 
   /// "Same as: aurora-installer …", for scripting the same setup.
   private var commandLine: some View {
-    Text("\(PlainLanguage.developerSameAs) aurora-installer \(request.commandLine)")
+    Text(verbatim: "\(PlainLanguage.developerSameAs) aurora-installer \(request.commandLine)")
       .font(InstallerTheme.technical)
       .foregroundStyle(flavour.palette.secondaryText.color)
       .textSelection(.enabled)

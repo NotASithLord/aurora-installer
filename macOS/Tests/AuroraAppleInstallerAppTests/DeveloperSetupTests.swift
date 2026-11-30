@@ -18,7 +18,7 @@
       let options = SimulatedDeveloperSetup().stubOptions
       XCTAssertEqual(options.map(\.title), ["13.5 (Qualified Default)", "27.2 (Edge)", "Custom"])
       XCTAssertEqual(options.filter(\.isDefault).count, 1)
-      XCTAssertEqual(LiveDeveloperSetup().stubOptions.last, .custom)
+      XCTAssertEqual(LiveDeveloperSetup().stubOptions.last, DeveloperStubOption.custom)
     }
 
     func testTheDefaultStubAsksForNoOverrideAndCustomAsksForWhatWasTyped() {
