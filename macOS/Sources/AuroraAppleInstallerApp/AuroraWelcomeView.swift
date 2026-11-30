@@ -174,12 +174,21 @@ struct AuroraWelcomeView: View {
       .padding(.horizontal, Space.s)
       .frame(width: Layout.tileWidth, height: Layout.tileHeight)
     }
+    .accessibilityValue(Self.tileAccessibilityValue(for: distribution))
     .focused($focusedTile, equals: index)
     .chooserFrame("tile-\(index)", to: onLayoutFrame)
   }
 
-  /// VoiceOver reads the installation's full name, not the tile's short one.
+  /// VoiceOver's label starts with the name the tile shows, so voice control
+  /// matches what is on screen.
   nonisolated static func tileAccessibilityLabel(for distribution: DistributionDescriptor)
+    -> String
+  {
+    [distribution.shortTitle, distribution.tileSubtitle].compactMap { $0 }.joined(separator: ", ")
+  }
+
+  /// The installation's full name, read after the tile's name.
+  nonisolated static func tileAccessibilityValue(for distribution: DistributionDescriptor)
     -> String
   {
     distribution.title

@@ -76,16 +76,22 @@
 
     func testTilesNameTheBaseWhileTheFullNameStaysForHeadersAndVoiceOver() {
       // The tile names only the base; the installation keeps its full name,
-      // which the tile's accessibility label, the notice and the masthead use.
+      // which the tile's accessibility value, the notice and the masthead use.
       XCTAssertEqual(
         DistributionRegistry.installable.filter { $0.distribution != .omarchy }.map(\.shortTitle),
         ["Fedora Remix", "Arch Linux ARM", "NixOS", "Debian"])
       XCTAssertEqual(AuroraDistribution.omarchy.shortTitle, "Omarchy")
       for distribution in DistributionRegistry.all {
         XCTAssertFalse(distribution.shortTitle.contains("Aurora"), distribution.id)
+        // Label in name: the spoken label starts with the visible name.
+        XCTAssertTrue(
+          AuroraWelcomeView.tileAccessibilityLabel(for: distribution)
+            .hasPrefix(distribution.shortTitle), distribution.id)
         XCTAssertEqual(
-          AuroraWelcomeView.tileAccessibilityLabel(for: distribution), distribution.title)
+          AuroraWelcomeView.tileAccessibilityValue(for: distribution), distribution.title)
       }
+      XCTAssertEqual(AuroraWelcomeView.tileAccessibilityLabel(for: .fedora), "Fedora Remix")
+      XCTAssertEqual(AuroraWelcomeView.tileAccessibilityLabel(for: .debian), "Debian, Testing")
       XCTAssertEqual(AuroraDistribution.debian.tileSubtitle, "Testing")
       XCTAssertNil(AuroraDistribution.fedora.tileSubtitle)
     }
