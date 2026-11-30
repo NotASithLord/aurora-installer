@@ -268,7 +268,7 @@ extension InstallerFlavour {
     allowsDeveloperMode: true,
     hiddenOptions: [HiddenOption(kind: .encryption, key: "e")],
     updateFeed: nil,
-    artwork: StandardArtwork())
+    artwork: OmarchyArtwork())
 }
 
 extension EnvironmentValues {

@@ -63,7 +63,33 @@ struct AuroraWelcomeView: View {
   private var featured: DistributionDescriptor? { flavour.featured(in: distributions) }
   private var showsHero: Bool { featured != nil && !showsAll }
 
+  /// A single-target flavour's welcome, in place of the chooser.
+  private var welcome: (target: DistributionDescriptor, view: AnyView)? {
+    guard flavour.isSingleTarget(distributions), let target = distributions.first,
+      let view = flavour.artwork.welcome(target: target, onContinue: onContinue)
+    else { return nil }
+    return (target, view)
+  }
+
   var body: some View {
+    if let welcome {
+      InstallerPage(
+        header: InstallerPageHeader(device: device, channel: channel), step: .choose
+      ) {
+        welcome.view
+      } note: {
+        EmptyView()
+      } actions: {
+        Button("Install \(welcome.target.shortTitle)", action: onContinue)
+          .auroraPrimaryButton()
+          .keyboardShortcut(.defaultAction)
+      }
+    } else {
+      chooser
+    }
+  }
+
+  private var chooser: some View {
     InstallerPage(
       header: InstallerPageHeader(device: device, channel: channel), step: .choose,
       title: "What would you like to install?", scrolls: true

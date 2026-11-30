@@ -25,6 +25,7 @@ struct OnePageInstallerView: View {
   /// The distribution's encryption default is applied once per plan.
   @State private var appliedEncryptionDefault = false
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.installerFlavour) private var flavour
   private let device: MacHeaderDisplay
   /// Which channel this Mac reads. Owned by the scene so the banner always
   /// names the channel the next preparation will actually fetch; `nil` when
@@ -73,12 +74,15 @@ struct OnePageInstallerView: View {
 
   #if DEBUG
     /// The flow renderer's page for a session it drives itself.
+    /// `showsReview` opens a new installation's plan on Ready to install
+    /// instead of Space, so the harness can draw each.
     init(
       renderingSession session: InstallerSession, selection: AuroraInstallationSelection,
-      selectedPartitionOption: String? = nil
+      selectedPartitionOption: String? = nil, showsReview: Bool = false
     ) {
       _session = State(initialValue: session)
       _selectedPartitionOption = State(initialValue: selectedPartitionOption)
+      _showsReview = State(initialValue: showsReview)
       device = .simulation
       self.selection = selection
       startAtPlan = false
@@ -102,6 +106,16 @@ struct OnePageInstallerView: View {
         RecoveryHandoffView(
           volumeName: "Aurora", session: session.isSimulation ? nil : session, selection: selection,
           device: device)
+      } else if case .done(let completion) = session.phase {
+        // All done (mockups Done and OmarchyDone): its own full-window page.
+        InstallerDoneView(
+          headline: completion.headline,
+          detail: completion.nextAction == .verifyInstalledSystem
+            ? "Restart your Mac to start \(targetName)." : completion.subheadline,
+          targetName: targetName, restartMessage: session.restartMessage
+        ) {
+          actions
+        }
       } else {
         installerPage
       }
@@ -246,6 +260,50 @@ struct OnePageInstallerView: View {
       if session.phase != .inspecting && !showsActionsInline { actions }
     }
     .animation(InstallerMotion.page(reduceMotion: reduceMotion), value: pageKey)
+    .modifier(
+      HiddenEncryptionOption(
+        key: hiddenEncryptionKey,
+        isOn: Binding(
+          get: { session.encryptLinuxDisk },
+          set: { if canChangeHiddenEncryption { session.setEncryptLinuxDisk($0) } })))
+  }
+
+  /// The flavour's Command-key encryption toggle: nil when the flavour shows
+  /// the option on screen instead. Fixed for the session, so the page keeps
+  /// its identity; the key only changes the plan while it can change.
+  private var hiddenEncryptionKey: Character? {
+    guard session.allowsEncryption else { return nil }
+    return flavour.hiddenOptions.first { $0.kind == .encryption }?.key
+  }
+
+  private var canChangeHiddenEncryption: Bool {
+    guard case .planReview = session.phase else { return false }
+    return !session.isBusy
+  }
+
+  /// Encryption starts as the distribution's data says (off for every
+  /// distribution but Omarchy), once per plan.
+  private func applyEncryptionDefault() {
+    guard !appliedEncryptionDefault, session.allowsEncryption,
+      let descriptor = selection.distribution.descriptor
+    else { return }
+    appliedEncryptionDefault = true
+    session.setEncryptLinuxDisk(descriptor.encryptsByDefault)
+  }
+
+  /// Space's Continue: on to Ready to install, or, in a flavour without that
+  /// screen, approve this plan and ask for the password.
+  private func continueFromSpace() async {
+    if session.planNeedsCheck { await session.checkDraftAllocation() }
+    guard !session.planNeedsCheck else { return }
+    guard flavour.has(.review) else {
+      applyEncryptionDefault()
+      session.setAcknowledged(true)
+      session.approve()
+      if session.canStartInstallation { session.presentInstallCredentials() }
+      return
+    }
+    showsReview = true
   }
 
   /// The engine's phase as the flavour's steps: Space covers the checks and
@@ -427,6 +485,20 @@ struct OnePageInstallerView: View {
           },
           onEditingChange: { session.setSizeEditing($0) }
         )
+        .onAppear(perform: applyEncryptionDefault)
+        if !flavour.has(.review), session.prefetchState != .verified {
+          PrefetchStrip(
+            state: session.prefetchState,
+            onRetry: session.canRetryPrefetch ? { session.retryPrefetch() } : nil
+          )
+        }
+      }
+
+    case .awaitingInstall(let plan, let helper, _) where Self.usesSpaceScreen(plan):
+      // Approved: the same Ready to install, no longer editable.
+      readyToInstall(plan, acknowledged: true, locked: true)
+      if !helper.isReady {
+        helperNote
       }
 
     case .awaitingInstall(let plan, let helper, _):
@@ -451,13 +523,14 @@ struct OnePageInstallerView: View {
       }
 
     case .installing(let progress):
-      InstallPanel(progress: progress)
+      InstallPanel(progress: progress, targetName: targetName)
 
     case .awaitingRecovery(let handoff):
       recoveryPanel(handoff)
 
-    case .done(let completion):
-      donePanel(completion)
+    case .done:
+      // Drawn by InstallerDoneView instead of this page.
+      EmptyView()
 
     case .failed(let failure):
       messagePanel(
@@ -548,14 +621,14 @@ struct OnePageInstallerView: View {
       } else if let onChooseSystem {
         Button("Back", action: onChooseSystem).auroraSecondaryButton()
       }
-      Button("Continue") {
-        Task {
-          if session.planNeedsCheck { await session.checkDraftAllocation() }
-          if !session.planNeedsCheck { showsReview = true }
-        }
+      Button(flavour.has(.review) ? "Continue" : planAction(plan)) {
+        Task { await continueFromSpace() }
       }
       .auroraPrimaryButton()
-      .disabled(session.isBusy || session.isEditingSize)
+      .disabled(
+        session.isBusy || session.isEditingSize
+          || (!flavour.has(.review) && session.prefetchState != .verified)
+      )
       .keyboardShortcut(.defaultAction)
 
     case .planReview(let plan, let acknowledged):
@@ -705,7 +778,11 @@ struct OnePageInstallerView: View {
     acknowledgement(acknowledged, plan: plan)
   }
 
-  private func readyToInstall(_ plan: PlanDisplay, acknowledged: Bool) -> some View {
+  /// Ready to install. `locked`: the plan is approved and nothing on it
+  /// changes any more.
+  private func readyToInstall(_ plan: PlanDisplay, acknowledged: Bool, locked: Bool = false)
+    -> some View
+  {
     VStack(alignment: .leading, spacing: Space.m) {
       if let descriptor = selection.distribution.descriptor {
         ReadyToInstallView(
@@ -715,11 +792,11 @@ struct OnePageInstallerView: View {
             ? Binding(
               get: { session.encryptLinuxDisk }, set: { session.setEncryptLinuxDisk($0) })
             : nil,
-          encryptionEnabled: !session.isBusy && !session.isEditingSize,
-          onChangeSystem: onChooseSystem,
-          onChangeSpace: { showsReview = false }
+          encryptionEnabled: !locked && !session.isBusy && !session.isEditingSize,
+          onChangeSystem: locked ? nil : onChooseSystem,
+          onChangeSpace: locked ? nil : { showsReview = false }
         ) {
-          acknowledgement(acknowledged, plan: plan)
+          acknowledgement(acknowledged, plan: plan).disabled(locked)
         }
       }
       PrefetchStrip(
@@ -736,15 +813,7 @@ struct OnePageInstallerView: View {
         experimentalNote
       }
     }
-    .onAppear {
-      // Encryption starts as the distribution's data says: off for every
-      // distribution but Omarchy.
-      guard !appliedEncryptionDefault, session.allowsEncryption,
-        let descriptor = selection.distribution.descriptor
-      else { return }
-      appliedEncryptionDefault = true
-      session.setEncryptLinuxDisk(descriptor.encryptsByDefault)
-    }
+    .onAppear { if !locked { applyEncryptionDefault() } }
   }
 
   // MARK: Pieces
@@ -867,36 +936,6 @@ struct OnePageInstallerView: View {
       }
       if let message = session.shutdownMessage {
         CautionCallout(text: message)
-      }
-    }
-  }
-
-  @ViewBuilder
-  private func donePanel(_ completion: CompletionDisplay) -> some View {
-    if completion.nextAction == .verifyInstalledSystem {
-      VStack(spacing: Space.m) {
-        AuroraMark().frame(width: 72, height: 72)
-        Text(completion.headline)
-          .font(InstallerTheme.title)
-        Text("Restart your Mac to start Aurora.")
-          .font(InstallerTheme.body)
-          .foregroundStyle(InstallerTheme.secondaryText)
-        if let message = session.restartMessage {
-          CautionCallout(text: message).multilineTextAlignment(.leading)
-        }
-        inlineActions.padding(.top, Space.l)
-      }
-      .multilineTextAlignment(.center)
-      .frame(maxWidth: .infinity)
-    } else {
-      InstallerMessage(
-        symbol: "checkmark.circle.fill", tint: InstallerTheme.success,
-        headline: completion.headline,
-        lines: PlainLanguage.messageLines(completion.subheadline)
-      ) {
-        EmptyView()
-      } actions: {
-        actions
       }
     }
   }
@@ -1277,23 +1316,42 @@ struct DiskSizePrompt: View {
 
 /// Stage count and verified activity describe progress without inventing a
 /// percentage for operations whose duration is unknown.
+/// Installing (mockups Progress and OmarchyInstalling): the flavour's
+/// picture, "Installing <system>", a bar for the steps done, and the steps.
+/// Named after the selected system in every flavour, never "Aurora".
 struct InstallPanel: View {
   let progress: InstallProgressDisplay
+  var targetName = "Linux"
+  @Environment(\.installerFlavour) private var flavour
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
-    VStack {
-      VStack(alignment: .leading, spacing: Space.xl) {
-        VStack(alignment: .leading, spacing: Space.s) {
-          Text("Installing Aurora").font(InstallerTheme.title)
-            .accessibilityAddTraits(.isHeader)
-          Text(stepCount).font(InstallerTheme.body).foregroundStyle(.secondary)
+    VStack(spacing: Space.l) {
+      flavour.artwork.installing()
+      VStack(spacing: Space.s) {
+        Text("Installing \(targetName)").font(InstallerTheme.title)
+          .accessibilityAddTraits(.isHeader)
+        Text(Self.phaseLine(progress.phaseTitle)).font(InstallerTheme.body)
+          .foregroundStyle(InstallerTheme.secondaryText)
+          .multilineTextAlignment(.center)
+      }
+      VStack(alignment: .leading, spacing: Space.s) {
+        bar
+        HStack {
+          Text(stepCount)
+          Spacer(minLength: Space.m)
+          TimelineView(.periodic(from: progress.startedAt, by: 1)) { context in
+            Text("\(elapsed(at: context.date)) elapsed")
+          }
         }
-        VStack(alignment: .leading, spacing: Space.s + Space.xxs) {
+        .monospacedDigit()
+        .font(InstallerTheme.detail).foregroundStyle(InstallerTheme.secondaryText)
+        VStack(alignment: .leading, spacing: Space.s) {
           ForEach(Array(progress.stepLabels.enumerated()), id: \.offset) { index, label in
             HStack(spacing: Space.m) {
               stepMark(index).frame(width: 18, height: 18).accessibilityHidden(true)
-              Text(label).font(
-                InstallerTheme.body.weight(index == progress.stepIndex ? .medium : .regular)
+              Text(Self.label(label, targetName: targetName, flavour: flavour.id)).font(
+                InstallerTheme.body.weight(index == progress.stepIndex ? .semibold : .regular)
               )
               .foregroundStyle(
                 index <= progress.stepIndex ? InstallerTheme.text : InstallerTheme.secondaryText)
@@ -1302,10 +1360,7 @@ struct InstallPanel: View {
             .accessibilityValue(stepState(index))
           }
         }
-        TimelineView(.periodic(from: progress.startedAt, by: 1)) { context in
-          Text("\(elapsed(at: context.date)) elapsed").monospacedDigit()
-            .font(InstallerTheme.detail).foregroundStyle(.secondary)
-        }
+        .padding(.top, Space.s)
         // The activity log is for when something is wrong.
         if progress.degraded {
           Text(PlainLanguage.installDegraded).auroraHelpText()
@@ -1315,8 +1370,53 @@ struct InstallPanel: View {
               ? "No activity yet." : progress.feed.map(\.text).joined(separator: "\n"))
         }
       }
-      .padding(.vertical, Space.m)
+      .frame(maxWidth: 520)
     }
+    .frame(maxWidth: .infinity)
+    .padding(.vertical, Space.m)
+  }
+
+  /// The engine's step names with the selected system's name, and the
+  /// Omarchy flavour's own words for the boot step.
+  nonisolated static func label(
+    _ label: String, targetName: String, flavour: InstallerFlavour.Name
+  ) -> String {
+    if label == "Copying Aurora" { return "Copying \(targetName)" }
+    if flavour == .omarchy, label == "Preparing first startup" {
+      return "Setting up the Aurora boot layer"
+    }
+    return label
+  }
+
+  /// The engine's phase under the title; its old "Installing Aurora…"
+  /// would repeat the title with the wrong name.
+  nonisolated static func phaseLine(_ phaseTitle: String) -> String {
+    phaseTitle == "Installing Aurora…" ? "Copying the system…" : phaseTitle
+  }
+
+  private var fraction: Double {
+    let count = max(progress.stepLabels.count, 1)
+    return Double(progress.stepFractions.filter { $0 >= 1 }.count) / Double(count)
+  }
+
+  private var bar: some View {
+    GeometryReader { proxy in
+      ZStack(alignment: .leading) {
+        Capsule().fill(flavour.palette.raised.color)
+        Capsule()
+          .fill(
+            LinearGradient(
+              colors: flavour.palette.gradient.map(\.color), startPoint: .leading,
+              endPoint: .trailing)
+          )
+          .frame(width: max(8, proxy.size.width * fraction))
+      }
+    }
+    .frame(height: 8)
+    .animation(reduceMotion ? nil : .easeOut(duration: InstallerMotion.standard), value: fraction)
+    .accessibilityElement()
+    .accessibilityLabel("Progress")
+    .accessibilityValue("\(Int((fraction * 100).rounded())) percent")
   }
 
   private var stepCount: String {
@@ -1334,11 +1434,12 @@ struct InstallPanel: View {
     progress.stepFractions.indices.contains(index) && progress.stepFractions[index] >= 1
   }
 
-  /// Done, under way, or still to come.
+  /// Done (a check in the flavour's accent), under way, or still to come.
   @ViewBuilder private func stepMark(_ index: Int) -> some View {
     if done(index) {
       Image(systemName: "checkmark.circle.fill").imageScale(.large)
-        .foregroundStyle(InstallerTheme.success)
+        .symbolRenderingMode(.palette)
+        .foregroundStyle(flavour.palette.onAccent.color, flavour.palette.accent.color)
     } else if index == progress.stepIndex {
       NativeSpinner().controlSize(.small)
     } else {
@@ -1349,5 +1450,21 @@ struct InstallPanel: View {
   private func elapsed(at date: Date) -> String {
     let seconds = max(0, Int(date.timeIntervalSince(progress.startedAt)))
     return String(format: "%d:%02d", seconds / 60, seconds % 60)
+  }
+}
+
+/// A flavour's off-screen encryption option: Command-<key> turns it over and
+/// a toast confirms it. No key: the page as it is.
+private struct HiddenEncryptionOption: ViewModifier {
+  let key: Character?
+  @Binding var isOn: Bool
+
+  @ViewBuilder
+  func body(content: Content) -> some View {
+    if let key {
+      content.omarchyEncryptionShortcut(isOn: $isOn, key: key)
+    } else {
+      content
+    }
   }
 }
