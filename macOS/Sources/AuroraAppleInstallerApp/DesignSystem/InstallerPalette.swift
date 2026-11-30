@@ -64,8 +64,28 @@ struct InstallerPalette: Sendable, Equatable {
   /// The soft glow at the top of the window; `glowOpacity` sets its strength.
   let glow: [Pair]
   let glowOpacity: Double
+  /// Developer mode's colour, in place of the primary, accent and link
+  /// colours on every control while it is on, and the text on it.
+  let developer: Pair
+  let onDeveloper: Pair
 
   var gradientColors: [Color] { gradient.map(\.color) }
+}
+
+extension InstallerPalette {
+  /// The same palette with Developer mode's colour as the primary, accent
+  /// and link colour, so every control says the mode at a glance.
+  var developerMode: InstallerPalette {
+    InstallerPalette(
+      background: background, surface: surface, raised: raised, border: border,
+      strongBorder: strongBorder, text: text, secondaryText: secondaryText,
+      tertiaryText: tertiaryText, primary: developer, onPrimary: onDeveloper,
+      accent: developer, onAccent: onDeveloper, link: developer, gradient: gradient,
+      macOSSegment: macOSSegment, macOSUsed: macOSUsed, noticeSurface: noticeSurface,
+      noticeBorder: noticeBorder, noticeText: noticeText, danger: danger,
+      dangerSurface: dangerSurface, glow: glow, glowOpacity: glowOpacity, developer: developer,
+      onDeveloper: onDeveloper)
+  }
 }
 
 extension NSColor {
@@ -103,7 +123,9 @@ extension InstallerPalette {
     danger: Pair(0xC9302C, 0xFF8A80),
     dangerSurface: Pair(0xFDECEA, 0x2A1A1A),
     glow: [Pair(0xF0A04B), Pair(0x3F5FD8)],
-    glowOpacity: 0.14)
+    glowOpacity: 0.14,
+    developer: Pair(0xA35200, 0xFFB35C),
+    onDeveloper: Pair(0xFFFFFF, 0x1A1208))
 
   /// Omarchy's Osaka Jade: green #8BCF5A on #0F1814.
   static let omarchy = InstallerPalette(
@@ -129,5 +151,7 @@ extension InstallerPalette {
     danger: Pair(0xC2334F, 0xF7768E),
     dangerSurface: Pair(0xFCEBEE, 0x2A161B),
     glow: [Pair(0x8BCF5A), Pair(0x2C4235)],
-    glowOpacity: 0.12)
+    glowOpacity: 0.12,
+    developer: Pair(0x8A5A00, 0xE0AF68),
+    onDeveloper: Pair(0xFFFFFF, 0x0F1814))
 }

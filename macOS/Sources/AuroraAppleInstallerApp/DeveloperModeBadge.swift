@@ -7,11 +7,13 @@ import SwiftUI
 /// out from the `developerModeTurnOff` environment value.
 struct DeveloperModeBadge: View {
   var onTurnOff: () -> Void
+  @Environment(\.installerFlavour) private var flavour
+  private var tint: Color { flavour.palette.developer.color }
 
   var body: some View {
     HStack(spacing: Space.s) {
       Image(systemName: "hammer.fill").imageScale(.small)
-        .foregroundStyle(InstallerTheme.caution).accessibilityHidden(true)
+        .foregroundStyle(tint).accessibilityHidden(true)
       Text(PlainLanguage.developerModeBadge).font(InstallerTheme.badge)
       Button(PlainLanguage.developerModeLeave, action: onTurnOff)
         .buttonStyle(.borderless).controlSize(.small).font(InstallerTheme.badge)
@@ -19,10 +21,10 @@ struct DeveloperModeBadge: View {
           PlainLanguage.developerModeLeave + " " + PlainLanguage.developerModeBadge)
     }
     // Primary-colour text: orange text fails contrast in the light appearance.
-    .foregroundStyle(InstallerTheme.text)
+    .foregroundStyle(flavour.palette.text.color)
     .padding(.horizontal, Space.m).padding(.vertical, Space.xs)
-    .background(Capsule().fill(InstallerTheme.caution.opacity(0.12)))
-    .overlay(Capsule().strokeBorder(InstallerTheme.caution.opacity(0.35)))
+    .background(Capsule().fill(tint.opacity(0.14)))
+    .overlay(Capsule().strokeBorder(tint.opacity(0.5)))
     .help(PlainLanguage.developerModeBadgeHelp)
     .accessibilityElement(children: .contain)
     .accessibilityLabel(PlainLanguage.developerModeBadge)

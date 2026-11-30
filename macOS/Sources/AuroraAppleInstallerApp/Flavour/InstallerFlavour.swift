@@ -106,6 +106,13 @@ extension FlavourArtwork {
 /// Aurora's own artwork: the defaults.
 struct StandardArtwork: FlavourArtwork {}
 
+/// A link About shows under the version: Website, GitHub, Licences.
+struct FlavourLink: Sendable, Equatable, Identifiable {
+  let title: String
+  let url: URL
+  var id: String { title }
+}
+
 // MARK: - The flavour
 
 /// One front end of the installer: branding plus configuration. The flow,
@@ -132,6 +139,8 @@ struct InstallerFlavour: Sendable, Identifiable {
   let sourceCode: URL
   /// About's credit line, or nil.
   let credit: String?
+  /// About's links, in order.
+  let aboutLinks: [FlavourLink]
   /// The targets on offer, by `targetID`, in the order shown. Nil: every
   /// installable registry entry in registry order. An id this build can't
   /// install is left out.
@@ -167,6 +176,32 @@ struct InstallerFlavour: Sendable, Identifiable {
     case .aurora: .aurora
     case .omarchy: .omarchy
     }
+  }
+
+  /// This flavour as Developer mode draws it: the palette's developer
+  /// colour in place of the accent, everything else unchanged.
+  var inDeveloperMode: InstallerFlavour {
+    InstallerFlavour(
+      id: id, productName: productName, logo: logo, logoSubdirectory: logoSubdirectory,
+      palette: palette.developerMode, tagline: tagline, website: website,
+      sourceCode: sourceCode, credit: credit, aboutLinks: aboutLinks, targetOrder: targetOrder,
+      featuredTarget: featuredTarget, featuredNote: featuredNote, steps: steps,
+      stepBar: stepBar, stepBarStyle: stepBarStyle, showsChannels: showsChannels,
+      allowsDeveloperMode: allowsDeveloperMode, hiddenOptions: hiddenOptions,
+      updateFeed: updateFeed, artwork: artwork)
+  }
+
+  /// The same flavour with another step bar: Developer mode's tasks have
+  /// their own steps.
+  func withStepBar(_ items: [StepBarItem]) -> InstallerFlavour {
+    InstallerFlavour(
+      id: id, productName: productName, logo: logo, logoSubdirectory: logoSubdirectory,
+      palette: palette, tagline: tagline, website: website, sourceCode: sourceCode,
+      credit: credit, aboutLinks: aboutLinks, targetOrder: targetOrder,
+      featuredTarget: featuredTarget, featuredNote: featuredNote, steps: steps,
+      stepBar: items, stepBarStyle: stepBarStyle, showsChannels: showsChannels,
+      allowsDeveloperMode: allowsDeveloperMode, hiddenOptions: hiddenOptions,
+      updateFeed: updateFeed, artwork: artwork)
   }
 
   func has(_ step: InstallerFlowStep) -> Bool { steps.contains(step) }
@@ -221,10 +256,17 @@ extension InstallerFlavour {
     productName: "Aurora Installer",
     logo: "AuroraLogo", logoSubdirectory: nil,
     palette: .aurora,
-    tagline: "Linux on your Mac, next to macOS.",
+    tagline: "Linux on your Apple silicon Mac, set up in a few clicks.",
     website: url("https://aurorasilicon.org"),
     sourceCode: url("https://github.com/aurora-silicon/aurora-installer"),
     credit: nil,
+    aboutLinks: [
+      FlavourLink(title: "Website", url: url("https://aurorasilicon.org")),
+      FlavourLink(title: "GitHub", url: url("https://github.com/aurora-silicon/aurora-installer")),
+      FlavourLink(
+        title: "Licences",
+        url: url("https://github.com/aurora-silicon/aurora-installer/blob/main/LICENSE")),
+    ],
     targetOrder: nil,
     featuredTarget: "omarchy",
     featuredNote: "Our flagship, tuned for Apple silicon.",
@@ -249,10 +291,16 @@ extension InstallerFlavour {
     productName: "Omarchy Mac Installer",
     logo: "omarchy", logoSubdirectory: "DistributionLogos",
     palette: .omarchy,
-    tagline: "Omarchy on your Mac, next to macOS.",
+    tagline: "Omarchy, made at home on Apple silicon.",
     website: url("https://omarchy.org"),
     sourceCode: url("https://github.com/aurora-silicon/aurora-installer"),
     credit: "Made with ♥ by Omarchy Team M & The Community",
+    aboutLinks: [
+      FlavourLink(title: "GitHub", url: url("https://github.com/aurora-silicon/omarchy-mac")),
+      FlavourLink(
+        title: "Licences",
+        url: url("https://github.com/aurora-silicon/omarchy-mac/blob/main/LICENSE")),
+    ],
     targetOrder: ["omarchy"],
     featuredTarget: "omarchy",
     featuredNote: nil,
