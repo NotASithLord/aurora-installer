@@ -1,0 +1,274 @@
+import AuroraAppleInstallerTrustCore
+import AuroraInstallerUXCore
+import SwiftUI
+
+/// Developer mode's first screen, in place of the chooser: the macOS stub,
+/// how the Mac boots (proxy only, chainload or a regular install with the
+/// `aura-proxy` marker), the stub's name and size, and the developer tools.
+/// Proxy only and Chainload have no distribution picker; Install goes on to
+/// the chooser. The window draws it in the flavour's developer colour.
+struct DeveloperSetupView: View {
+  var device: MacHeaderDisplay
+  var channel: ReleaseChannel?
+  var backend: any DeveloperSetupBackend
+  /// Install continues to the chooser; the others set up the stub.
+  var onContinue: (DeveloperSetupRequest) -> Void
+  /// Opens the removal sheet; nil leaves the tool out.
+  var onErase: (() -> Void)?
+
+  @State private var request: DeveloperSetupRequest
+  @Environment(\.installerFlavour) private var flavour
+  @FocusState private var focusedMode: DeveloperBootMode?
+
+  init(
+    device: MacHeaderDisplay, channel: ReleaseChannel? = nil,
+    backend: any DeveloperSetupBackend, initialMode: DeveloperBootMode = .proxyOnly,
+    initialStub: DeveloperStubOption? = nil, initialCustomStub: String = "",
+    onContinue: @escaping (DeveloperSetupRequest) -> Void, onErase: (() -> Void)? = nil
+  ) {
+    self.device = device
+    self.channel = channel
+    self.backend = backend
+    self.onContinue = onContinue
+    self.onErase = onErase
+    _request = State(
+      initialValue: DeveloperSetupRequest(
+        stub: initialStub ?? backend.stubOptions.first ?? .custom,
+        customStub: initialCustomStub, mode: initialMode,
+        stubName: PlainLanguage.developerStubNameDefault, stubSize: "2.5 GB"))
+  }
+
+  /// Why the primary action can't run, shown next to it; nil when it can.
+  private var blockedReason: String? {
+    if !backend.supports(request.mode) { return PlainLanguage.developerNotAvailable }
+    if request.stub.isCustom, request.requestedStub == nil {
+      return PlainLanguage.developerStubCustomEmpty
+    }
+    return nil
+  }
+
+  var body: some View {
+    InstallerPage(
+      header: InstallerPageHeader(device: device, channel: channel), step: .choose,
+      title: PlainLanguage.developerSetupTitle, scrolls: true
+    ) {
+      VStack(alignment: .leading, spacing: Space.l) {
+        Text(PlainLanguage.developerSetupSubtitle)
+          .foregroundStyle(flavour.palette.secondaryText.color)
+        HStack(alignment: .top, spacing: Space.xl) {
+          VStack(alignment: .leading, spacing: Space.xl) {
+            stubSection
+            modeSection
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
+          VStack(alignment: .leading, spacing: Space.l) {
+            layoutSection
+            commandLine
+            toolsSection
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
+        }
+      }
+    } note: {
+      Text(PlainLanguage.developerFooter)
+    } actions: {
+      if let blockedReason {
+        Text(blockedReason)
+          .font(InstallerTheme.caption)
+          .foregroundStyle(flavour.palette.secondaryText.color)
+      }
+      Button(request.mode.primaryAction) {
+        backend.apply(request)
+        onContinue(request)
+      }
+      .auroraPrimaryButton()
+      .keyboardShortcut(.defaultAction)
+      .disabled(blockedReason != nil)
+    }
+    .environment(\.installerFlavour, flavour.withStepBar(request.mode.stepBar))
+  }
+
+  // MARK: Sections
+
+  private var stubSection: some View {
+    VStack(alignment: .leading, spacing: Space.s) {
+      SectionLabel(text: PlainLanguage.developerStubSection)
+      ForEach(backend.stubOptions) { option in
+        DeveloperOptionButton(
+          title: option.isCustom ? PlainLanguage.developerStubCustom : option.title,
+          detail: option.isCustom ? PlainLanguage.developerStubCustomNote : nil,
+          selected: request.stub == option
+        ) {
+          request.stub = option
+        }
+      }
+      if request.stub.isCustom {
+        VStack(alignment: .leading, spacing: Space.xs) {
+          Text(PlainLanguage.developerStubCustomLabel)
+            .font(InstallerTheme.caption)
+            .foregroundStyle(flavour.palette.secondaryText.color)
+          TextField(
+            PlainLanguage.developerStubCustomLabel, text: $request.customStub,
+            prompt: Text(PlainLanguage.developerStubCustomPrompt)
+          )
+          .textFieldStyle(.roundedBorder)
+          .labelsHidden()
+          .autocorrectionDisabled()
+        }
+        .padding(.top, Space.xs)
+      }
+    }
+  }
+
+  private var modeSection: some View {
+    VStack(alignment: .leading, spacing: Space.s) {
+      SectionLabel(text: PlainLanguage.developerBootSection)
+      ForEach(DeveloperBootMode.allCases) { mode in
+        DeveloperOptionButton(title: mode.title, detail: nil, selected: request.mode == mode) {
+          request.mode = mode
+        }
+        .focused($focusedMode, equals: mode)
+      }
+      .onMoveCommand { direction in
+        let modes = DeveloperBootMode.allCases
+        guard let current = modes.firstIndex(of: focusedMode ?? request.mode) else { return }
+        let next =
+          switch direction {
+          case .up, .left: current - 1
+          case .down, .right: current + 1
+          @unknown default: current
+          }
+        guard next != current, modes.indices.contains(next) else { return }
+        request.mode = modes[next]
+        focusedMode = modes[next]
+      }
+      Text(request.mode.help)
+        .font(InstallerTheme.caption)
+        .foregroundStyle(flavour.palette.secondaryText.color)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+  }
+
+  private var layoutSection: some View {
+    VStack(alignment: .leading, spacing: Space.m) {
+      labelledField(PlainLanguage.developerStubNameLabel, text: $request.stubName)
+      labelledField(PlainLanguage.developerStubSizeLabel, text: $request.stubSize)
+      if !backend.setsStubLayout {
+        Text(PlainLanguage.developerNotAvailable)
+          .font(InstallerTheme.caption)
+          .foregroundStyle(flavour.palette.tertiaryText.color)
+      }
+    }
+    .disabled(!backend.setsStubLayout)
+  }
+
+  private func labelledField(_ label: String, text: Binding<String>) -> some View {
+    VStack(alignment: .leading, spacing: Space.xs) {
+      SectionLabel(text: label)
+      TextField(label, text: text)
+        .textFieldStyle(.roundedBorder)
+        .labelsHidden()
+        .autocorrectionDisabled()
+    }
+  }
+
+  /// "Same as: aurora-installer …", for scripting the same setup.
+  private var commandLine: some View {
+    Text("\(PlainLanguage.developerSameAs) aurora-installer \(request.commandLine)")
+      .font(InstallerTheme.technical)
+      .foregroundStyle(flavour.palette.secondaryText.color)
+      .textSelection(.enabled)
+      .fixedSize(horizontal: false, vertical: true)
+      .padding(Space.m)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .overlay(
+        RoundedRectangle(cornerRadius: InstallerTheme.controlRadius, style: .continuous)
+          .strokeBorder(
+            flavour.palette.strongBorder.color, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+      )
+  }
+
+  private var toolsSection: some View {
+    VStack(alignment: .leading, spacing: Space.s) {
+      SectionLabel(text: PlainLanguage.developerToolsSection)
+      if flavour.showsChannels {
+        VStack(alignment: .leading, spacing: Space.xxs) {
+          Text(PlainLanguage.developerChannelTool).font(InstallerTheme.label)
+            .foregroundStyle(flavour.palette.text.color)
+          Text(PlainLanguage.developerChannelToolDetail).font(InstallerTheme.caption)
+            .foregroundStyle(flavour.palette.secondaryText.color)
+        }
+        .accessibilityElement(children: .combine)
+      }
+      if let onErase {
+        Button(PlainLanguage.developerEraseTool, action: onErase)
+          .buttonStyle(InstallerLinkButtonStyle())
+      }
+    }
+    .padding(.top, Space.s)
+  }
+}
+
+/// One choice in a Developer setup group: a radio-like button with the
+/// selected trait, drawn in the developer colour when chosen.
+private struct DeveloperOptionButton: View {
+  let title: String
+  let detail: String?
+  let selected: Bool
+  let action: () -> Void
+  @Environment(\.installerFlavour) private var flavour
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var hovered = false
+  private let shape = RoundedRectangle(
+    cornerRadius: InstallerTheme.controlRadius, style: .continuous)
+
+  var body: some View {
+    Button(action: action) {
+      HStack(spacing: Space.s) {
+        Text(title).font(InstallerTheme.label)
+          .foregroundStyle(
+            selected ? flavour.palette.accent.color : flavour.palette.text.color)
+        if let detail {
+          Text(detail).font(InstallerTheme.caption)
+            .foregroundStyle(flavour.palette.secondaryText.color)
+        }
+        Spacer(minLength: Space.s)
+        if selected {
+          Image(systemName: "checkmark.circle.fill")
+            .foregroundStyle(flavour.palette.accent.color)
+            .accessibilityHidden(true)
+        }
+      }
+      .padding(.horizontal, Space.m).padding(.vertical, Space.s + Space.xxs)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(
+        shape.fill(
+          selected
+            ? flavour.palette.accent.color.opacity(0.12)
+            : (hovered ? flavour.palette.raised.color : flavour.palette.surface.color))
+      )
+      .overlay(
+        shape.strokeBorder(
+          selected ? flavour.palette.accent.color : flavour.palette.border.color,
+          lineWidth: selected ? 2 : 1)
+      )
+      .contentShape(shape)
+    }
+    .buttonStyle(.plain)
+    .contentShape(.focusEffect, shape)
+    .onHover { hovered = $0 }
+    .animation(reduceMotion ? nil : .easeOut(duration: InstallerMotion.fast), value: hovered)
+    .accessibilityLabel(detail.map { "\(title), \($0)" } ?? title)
+    .accessibilityAddTraits(selected ? .isSelected : [])
+  }
+}
+
+#Preview("Developer setup") {
+  InstallerWindowChrome(developerMode: true, onTurnOffDeveloperMode: {}) {
+    DeveloperSetupView(
+      device: .simulation, channel: .edge, backend: SimulatedDeveloperSetup(),
+      onContinue: { _ in }, onErase: {})
+  }
+  .installerWindowStyle()
+  .frame(width: 840, height: 680)
+}

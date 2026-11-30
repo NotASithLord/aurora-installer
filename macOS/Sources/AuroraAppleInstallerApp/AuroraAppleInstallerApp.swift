@@ -174,6 +174,8 @@ struct AuroraAppleInstallerApp: App {
   @State private var removalBusy = false
   /// Command-D. Lives for this launch only; see `DeveloperMode`.
   @State private var developerMode = Self.previewsDeveloperMode
+  /// Developer setup's Install task chose to go on to the distributions.
+  @State private var developerChoosesDistribution = false
 
   /// Visual previews can show the Developer mode badge; live launches never
   /// start in Developer mode.
@@ -221,14 +223,53 @@ struct AuroraAppleInstallerApp: App {
     #endif
   }
 
+  /// Developer mode's own first screen, until its Install task goes on to
+  /// the chooser.
+  private var showsDeveloperSetup: Bool {
+    developerMode && InstallerFlavour.current.allowsDeveloperMode && !developerChoosesDistribution
+  }
+
+  /// What Developer setup can do in this run: everything in a simulation,
+  /// only today's stub override in the live installer.
+  private var developerBackend: any DeveloperSetupBackend {
+    isSimulation ? SimulatedDeveloperSetup() : LiveDeveloperSetup()
+  }
+
+  /// The removal sheet, from Developer setup's tools, when the Installation
+  /// menu's Erase Linux… could open it too.
+  private var developerErase: (() -> Void)? {
+    guard !removalNeedsReview, !showsRemoval, liveSession?.canChangeChannel == true else {
+      return nil
+    }
+    return {
+      removalTarget = nil
+      showsRemoval = true
+    }
+  }
+
   @ViewBuilder
   private var selectedInstallerContent: some View {
-    if choosingSystem {
-      #if DEBUG
-        let selectedChannel = isSimulation ? simulation.channel : channel
-      #else
-        let selectedChannel = channel
-      #endif
+    #if DEBUG
+      let selectedChannel = isSimulation ? simulation.channel : channel
+    #else
+      let selectedChannel = channel
+    #endif
+    if choosingSystem, showsDeveloperSetup {
+      DeveloperSetupView(
+        device: .inspect(isSimulation: isSimulation), channel: selectedChannel,
+        backend: developerBackend,
+        onContinue: { request in
+          stubOverride = DeveloperMode.shared.stubOverride
+          if request.mode.choosesDistribution {
+            developerChoosesDistribution = true
+          } else {
+            // Only a simulation offers these modes today; it rehearses the
+            // flow without a disk.
+            choosingSystem = false
+            generation = UUID()
+          }
+        }, onErase: developerErase)
+    } else if choosingSystem {
       AuroraWelcomeView(
         selection: $selection, device: .inspect(isSimulation: isSimulation),
         channel: selectedChannel,
@@ -422,6 +463,7 @@ struct AuroraAppleInstallerApp: App {
         Button("Choose a System") {
           liveSession?.cancelPrefetchOnQuit()
           liveSession = nil
+          developerChoosesDistribution = false
           choosingSystem = true
           generation = UUID()
         }.disabled(!choosingSystem && liveSession?.canChangeChannel != true)
@@ -572,6 +614,7 @@ struct AuroraAppleInstallerApp: App {
   private func setDeveloperMode(_ on: Bool) {
     guard on != developerMode, canToggleDeveloperMode else { return }
     developerMode = on
+    developerChoosesDistribution = false
     DeveloperMode.shared.isOn = on
     InstallerLog.progress(
       on ? PlainLanguage.developerModeOnLog : PlainLanguage.developerModeOffLog)
