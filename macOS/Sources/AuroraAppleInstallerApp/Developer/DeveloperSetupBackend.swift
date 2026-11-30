@@ -126,6 +126,80 @@ struct DeveloperSetupRequest: Equatable, Sendable {
     parts.append(mode.commandLineFlags)
     return parts.joined(separator: " ")
   }
+
+  /// The stub this request picks: the row and, for Custom, what was typed.
+  var stubPick: DeveloperStubPick {
+    DeveloperStubPick(option: stub.id, requested: requestedStub)
+  }
+}
+
+/// A stub pick. A check and the "at my own risk" tick each belong to one.
+struct DeveloperStubPick: Hashable, Sendable {
+  var option: String
+  var requested: String?
+}
+
+/// What the backend says about a stub pick, in the screen's words.
+struct DeveloperStubCheck: Equatable, Sendable {
+  /// Why this Mac can't start the stub; the primary stays disabled.
+  var refusal: String?
+  /// Why the stub may not start; shown, but it doesn't block.
+  var caution: String?
+  /// Whether the pick needs the "at my own risk" tick: every pick but the
+  /// qualified default.
+  var needsConfirm: Bool
+
+  /// What the screen assumes until the backend answers.
+  static func provisional(for request: DeveloperSetupRequest) -> DeveloperStubCheck {
+    DeveloperStubCheck(refusal: nil, caution: nil, needsConfirm: request.requestedStub != nil)
+  }
+}
+
+/// Whether the stub pick lets the primary action run: the backend's last
+/// check and the tick, each kept with the pick it was given for, so a new
+/// pick starts unticked and is never judged by an older pick's check.
+struct DeveloperStubGate: Equatable, Sendable {
+  private var checkedPick: DeveloperStubPick?
+  private var lastCheck: DeveloperStubCheck?
+  private var confirmedPick: DeveloperStubPick?
+
+  /// Whether any check has come back yet.
+  var hasChecked: Bool { checkedPick != nil }
+
+  /// The backend's answer for this pick, or the provisional one while it is
+  /// pending.
+  func check(for request: DeveloperSetupRequest) -> DeveloperStubCheck {
+    if checkedPick == request.stubPick, let lastCheck { return lastCheck }
+    return .provisional(for: request)
+  }
+
+  func isConfirmed(for request: DeveloperSetupRequest) -> Bool {
+    confirmedPick == request.stubPick
+  }
+
+  mutating func record(_ check: DeveloperStubCheck, for request: DeveloperSetupRequest) {
+    checkedPick = request.stubPick
+    lastCheck = check
+  }
+
+  mutating func confirm(_ confirmed: Bool, for request: DeveloperSetupRequest) {
+    confirmedPick = confirmed ? request.stubPick : nil
+  }
+
+  /// A new pick drops the tick, even when it comes back to the ticked one.
+  mutating func clearConfirmation() {
+    confirmedPick = nil
+  }
+
+  /// Why the stub stops the primary action, one line; nil when it doesn't.
+  func blockedReason(for request: DeveloperSetupRequest) -> String? {
+    let check = check(for: request)
+    if check.refusal != nil { return PlainLanguage.developerStubRefusedReason }
+    guard check.needsConfirm else { return nil }
+    if !isConfirmed(for: request) { return PlainLanguage.developerStubConfirmReason }
+    if checkedPick != request.stubPick { return PlainLanguage.developerStubChecking }
+    return nil
+  }
 }
 
 /// The seam between the Developer setup screen and the stub backend
@@ -140,6 +214,9 @@ protocol DeveloperSetupBackend {
   func supports(_ mode: DeveloperBootMode) -> Bool
   /// Whether the stub's Startup Options name and size can be set.
   var setsStubLayout: Bool { get }
+  /// Checks the stub pick for this Mac: whether it can start, may not
+  /// start, or needs the "at my own risk" tick.
+  func check(_ request: DeveloperSetupRequest) async -> DeveloperStubCheck
   /// Records the request for the next plan.
   func apply(_ request: DeveloperSetupRequest)
 }
@@ -154,6 +231,25 @@ struct SimulatedDeveloperSetup: DeveloperSetupBackend {
   ]
   func supports(_ mode: DeveloperBootMode) -> Bool { true }
   var setsStubLayout: Bool { true }
+  /// Versions the simulated Mac can't start, besides every major below 13.
+  static let refusedVersions: Set<String> = ["15.0"]
+  /// Majors below the simulated Mac's recommended startup firmware.
+  static let cautionMajors = 14..<27
+
+  func check(_ request: DeveloperSetupRequest) async -> DeveloperStubCheck {
+    guard let requested = request.requestedStub else {
+      return DeveloperStubCheck(refusal: nil, caution: nil, needsConfirm: false)
+    }
+    var check = DeveloperStubCheck(refusal: nil, caution: nil, needsConfirm: true)
+    // A build ("24D60") has no major to judge; it only needs the tick.
+    let major = requested.split(separator: ".").first.flatMap { Int($0) }
+    if Self.refusedVersions.contains(requested) || major.map({ $0 < 13 }) == true {
+      check.refusal = PlainLanguage.developerStubRefusal(requested)
+    } else if let major, Self.cautionMajors.contains(major) {
+      check.caution = PlainLanguage.developerStubCaution
+    }
+    return check
+  }
   func apply(_ request: DeveloperSetupRequest) {}
 }
 
@@ -172,6 +268,14 @@ struct LiveDeveloperSetup: DeveloperSetupBackend {
   }
   func supports(_ mode: DeveloperBootMode) -> Bool { mode == .install }
   var setsStubLayout: Bool { false }
+  /// No refusal or caution yet: every pick but the default needs the tick.
+  ///
+  /// After INSTALLER-ALPHA27's #285 lands, this maps
+  /// `NativeStubOverride.check(_:deviceIdentifier:metadata:)`, which returns
+  /// `StubCheck { choice, refusal, caution, needsConfirm }`, one to one.
+  func check(_ request: DeveloperSetupRequest) async -> DeveloperStubCheck {
+    .provisional(for: request)
+  }
   func apply(_ request: DeveloperSetupRequest) {
     DeveloperMode.shared.stubOverride = request.requestedStub.map {
       // A version or a build: the engine resolves either, as for

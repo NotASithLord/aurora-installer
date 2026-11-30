@@ -135,6 +135,26 @@
             })
         })
 
+      // The stub check: a caution, a refusal, and Edge waiting for the tick.
+      let simulatedStubs = SimulatedDeveloperSetup().stubOptions
+      let stubChecks: [(String, DeveloperStubOption, String)] = [
+        ("developer-setup-custom-caution", .custom, "26.0"),
+        ("developer-setup-custom-refused", .custom, "15.0"),
+        ("developer-setup-edge-confirm", simulatedStubs[1], ""),
+      ]
+      for (name, stub, custom) in stubChecks {
+        screens.append(
+          Screen(name: name, notes: [textFields]) { _ in
+            AnyView(
+              Self.window(developerMode: true) {
+                DeveloperSetupView(
+                  device: .simulation, channel: InstallerSimulationEnvironment.launchChannel,
+                  backend: SimulatedDeveloperSetup(), initialStub: stub, initialCustomStub: custom,
+                  onContinue: { _ in }, onErase: {})
+              })
+          })
+      }
+
       // About and Legal and Trademarks, in both flavours whichever this
       // build is.
       for flavour in [InstallerFlavour.aurora, .omarchy] {

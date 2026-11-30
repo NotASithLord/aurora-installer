@@ -17,6 +17,8 @@ struct DeveloperSetupView: View {
   var onErase: (() -> Void)?
 
   @State private var request: DeveloperSetupRequest
+  /// The backend's stub check and the "at my own risk" tick.
+  @State private var stubGate = DeveloperStubGate()
   @Environment(\.installerFlavour) private var flavour
   @FocusState private var focusedMode: DeveloperBootMode?
 
@@ -44,7 +46,7 @@ struct DeveloperSetupView: View {
     if request.stub.isCustom, request.requestedStub == nil {
       return PlainLanguage.developerStubCustomEmpty
     }
-    return nil
+    return stubGate.blockedReason(for: request)
   }
 
   var body: some View {
@@ -86,6 +88,19 @@ struct DeveloperSetupView: View {
       .disabled(blockedReason != nil)
     }
     .environment(\.installerFlavour, flavour.withStepBar(request.mode.stepBar))
+    .onChange(of: request.stubPick) { stubGate.clearConfirmation() }
+    .task(id: request.stubPick) {
+      let asked = request
+      // Wait for a pause in typing; the first check runs at once.
+      if stubGate.hasChecked, asked.stub.isCustom {
+        try? await Task.sleep(for: .milliseconds(300))
+        guard !Task.isCancelled else { return }
+      }
+      let check = await backend.check(asked)
+      // A newer pick's check replaces this one.
+      guard !Task.isCancelled else { return }
+      stubGate.record(check, for: asked)
+    }
   }
 
   // MARK: Sections
@@ -117,7 +132,49 @@ struct DeveloperSetupView: View {
         }
         .padding(.top, Space.xs)
       }
+      stubCheck
     }
+    // The refusal or caution and the tick are read with the stub rows.
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel(Text(PlainLanguage.developerStubSection))
+  }
+
+  /// The backend's refusal or caution, one line each, and the tick any
+  /// stub but the qualified default needs.
+  @ViewBuilder private var stubCheck: some View {
+    let check = stubGate.check(for: request)
+    if let refusal = check.refusal {
+      stubCheckLine(refusal, symbol: "xmark.circle.fill", tint: flavour.palette.danger.color)
+    } else if let caution = check.caution {
+      stubCheckLine(caution, symbol: "exclamationmark.triangle.fill", tint: InstallerTheme.caution)
+    }
+    if check.needsConfirm, check.refusal == nil {
+      Toggle(
+        PlainLanguage.developerStubConfirm,
+        isOn: Binding(
+          get: { stubGate.isConfirmed(for: request) },
+          set: { stubGate.confirm($0, for: request) })
+      )
+      .toggleStyle(.checkbox)
+      .font(InstallerTheme.body)
+      .foregroundStyle(flavour.palette.text.color)
+    }
+  }
+
+  /// A coloured symbol and primary-colour text: the colour is never the only
+  /// signal.
+  private func stubCheckLine(_ text: String, symbol: String, tint: Color) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+      Image(systemName: symbol)
+        .foregroundStyle(tint)
+        .accessibilityHidden(true)
+      Text(text)
+        .font(InstallerTheme.detail)
+        .foregroundStyle(flavour.palette.text.color)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+    .padding(.top, Space.xs)
+    .accessibilityElement(children: .combine)
   }
 
   private var modeSection: some View {

@@ -19,6 +19,19 @@
     public static let developerStubCustomLabel = "Any macOS version or build"
     public static let developerStubCustomPrompt = "e.g. 15.3, 26.6 or 24D60"
     public static let developerStubCustomEmpty = "Type a macOS version or build."
+    /// A stub this Mac can't start: one line under the stub rows.
+    public static func developerStubRefusal(_ version: String) -> String {
+      "This Mac can’t start macOS \(version). Pick another version or build."
+    }
+    /// A stub this Mac may not start: one line under the stub rows.
+    public static let developerStubCaution =
+      "Below this Mac’s recommended startup firmware. It may not start."
+    /// The checkbox any stub other than the qualified default needs.
+    public static let developerStubConfirm = "Use an unqualified stub at my own risk"
+    /// The disabled primary's reasons, one line each.
+    public static let developerStubRefusedReason = "This Mac can’t start that stub."
+    public static let developerStubConfirmReason = "Confirm the unqualified stub first."
+    public static let developerStubChecking = "Checking the stub."
     public static let developerStubNameLabel = "Startup Options name"
     public static let developerStubNameDefault = "Aurora Developer"
     public static let developerStubSizeLabel = "Stub size"

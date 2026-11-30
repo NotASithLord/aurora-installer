@@ -55,6 +55,116 @@
       XCTAssertEqual(DeveloperBootMode.allCases.filter { simulated.supports($0) }.count, 3)
     }
 
+    func testTheSimulatedCheckRefusesCautionsAndAsksForTheTick() async {
+      let backend = SimulatedDeveloperSetup()
+      let options = backend.stubOptions
+      let qualified = await backend.check(request(options[0]))
+      XCTAssertEqual(qualified, DeveloperStubCheck(refusal: nil, caution: nil, needsConfirm: false))
+      let edge = await backend.check(request(options[1]))
+      XCTAssertEqual(edge, DeveloperStubCheck(refusal: nil, caution: nil, needsConfirm: true))
+      let refused = await backend.check(request(.custom, custom: "15.0"))
+      XCTAssertEqual(refused.refusal, PlainLanguage.developerStubRefusal("15.0"))
+      let old = await backend.check(request(.custom, custom: "12.7"))
+      XCTAssertNotNil(old.refusal)
+      let caution = await backend.check(request(.custom, custom: "26.0"))
+      XCTAssertNil(caution.refusal)
+      XCTAssertEqual(caution.caution, PlainLanguage.developerStubCaution)
+      XCTAssertTrue(caution.needsConfirm)
+      let build = await backend.check(request(.custom, custom: "24D60"))
+      XCTAssertEqual(build, DeveloperStubCheck(refusal: nil, caution: nil, needsConfirm: true))
+    }
+
+    func testTheLiveCheckAsksForTheTickOnEveryPickButTheDefault() async {
+      let live = LiveDeveloperSetup()
+      let options = live.stubOptions
+      let fallback = await live.check(request(options[0]))
+      XCTAssertEqual(fallback, DeveloperStubCheck(refusal: nil, caution: nil, needsConfirm: false))
+      let custom = await live.check(request(.custom, custom: "26.0"))
+      XCTAssertEqual(custom, DeveloperStubCheck(refusal: nil, caution: nil, needsConfirm: true))
+    }
+
+    func testTheQualifiedDefaultRunsWithoutTheTick() async {
+      let backend = SimulatedDeveloperSetup()
+      let pick = request(backend.stubOptions[0])
+      var gate = DeveloperStubGate()
+      XCTAssertNil(gate.blockedReason(for: pick))
+      let checked = await backend.check(pick)
+      gate.record(checked, for: pick)
+      XCTAssertNil(gate.blockedReason(for: pick))
+    }
+
+    func testEdgeAndCustomWaitForTheTick() async {
+      let backend = SimulatedDeveloperSetup()
+      for pick in [request(backend.stubOptions[1]), request(.custom, custom: "26.0")] {
+        var gate = DeveloperStubGate()
+        // Pending: the provisional check already asks for the tick.
+        XCTAssertEqual(gate.blockedReason(for: pick), PlainLanguage.developerStubConfirmReason)
+        let checked = await backend.check(pick)
+        gate.record(checked, for: pick)
+        XCTAssertEqual(gate.blockedReason(for: pick), PlainLanguage.developerStubConfirmReason)
+        gate.confirm(true, for: pick)
+        XCTAssertNil(gate.blockedReason(for: pick))
+        gate.confirm(false, for: pick)
+        XCTAssertEqual(gate.blockedReason(for: pick), PlainLanguage.developerStubConfirmReason)
+      }
+    }
+
+    func testATickedPickStillWaitsForItsCheck() {
+      let pick = request(SimulatedDeveloperSetup().stubOptions[1])
+      var gate = DeveloperStubGate()
+      gate.confirm(true, for: pick)
+      XCTAssertEqual(gate.blockedReason(for: pick), PlainLanguage.developerStubChecking)
+    }
+
+    func testARefusalBlocksEvenWhenTicked() async {
+      let backend = SimulatedDeveloperSetup()
+      let pick = request(.custom, custom: "15.0")
+      var gate = DeveloperStubGate()
+      let checked = await backend.check(pick)
+      gate.record(checked, for: pick)
+      gate.confirm(true, for: pick)
+      XCTAssertEqual(gate.blockedReason(for: pick), PlainLanguage.developerStubRefusedReason)
+    }
+
+    func testANewPickDropsTheTickAndTheOldCheck() async {
+      let backend = SimulatedDeveloperSetup()
+      let edge = request(backend.stubOptions[1])
+      var gate = DeveloperStubGate()
+      let checked = await backend.check(edge)
+      gate.record(checked, for: edge)
+      gate.confirm(true, for: edge)
+      XCTAssertNil(gate.blockedReason(for: edge))
+
+      // Another pick is neither ticked nor judged by Edge's check.
+      let refused = request(.custom, custom: "15.0")
+      XCTAssertFalse(gate.isConfirmed(for: refused))
+      XCTAssertEqual(gate.check(for: refused), .provisional(for: refused))
+      // Typing more is a new pick too; spaces around it are not.
+      XCTAssertNotEqual(
+        request(.custom, custom: "26").stubPick, request(.custom, custom: "26.0").stubPick)
+      XCTAssertEqual(
+        request(.custom, custom: "26.0 ").stubPick, request(.custom, custom: "26.0").stubPick)
+
+      // The screen clears the tick on every pick change, so coming back to
+      // Edge starts unticked.
+      gate.clearConfirmation()
+      XCTAssertFalse(gate.isConfirmed(for: edge))
+      XCTAssertEqual(gate.blockedReason(for: edge), PlainLanguage.developerStubConfirmReason)
+    }
+
+    func testTheStubCheckCopyFollowsTheRules() {
+      for text in [
+        PlainLanguage.developerStubRefusal("15.0"), PlainLanguage.developerStubCaution,
+        PlainLanguage.developerStubConfirm, PlainLanguage.developerStubRefusedReason,
+        PlainLanguage.developerStubConfirmReason, PlainLanguage.developerStubChecking,
+      ] {
+        XCTAssertFalse(text.contains("!"), text)
+        XCTAssertFalse(text.contains("'"), text)
+        XCTAssertFalse(text.contains("\n"), text)
+      }
+      XCTAssertEqual(PlainLanguage.developerStubConfirm, "Use an unqualified stub at my own risk")
+    }
+
     func testTheModesUseRyansNames() {
       XCTAssertEqual(
         DeveloperBootMode.allCases.map(\.title),
