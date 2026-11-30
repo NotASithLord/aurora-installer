@@ -43,7 +43,9 @@
             distributions: distributions, onContinue: {},
             onLayoutFrame: { id, frame in box.frames[id] = frame }
           )
-          .environment(\.colorScheme, .light))
+          .environment(\.colorScheme, .light)
+          // The chooser's layout, whichever flavour this build is.
+          .environment(\.installerFlavour, .aurora))
         hosting.frame = CGRect(origin: .zero, size: size)
         window.contentView = hosting
         view = hosting
