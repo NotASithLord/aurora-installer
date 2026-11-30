@@ -78,12 +78,16 @@ struct InstallerMasthead: View {
   private var titleRow: some View {
     HStack(spacing: Space.l) {
       HStack(spacing: Self.markSpacing) {
-        // The name next to it already says it; VoiceOver reads it once.
-        BrandImage(flavour.logo, in: flavour.logoSubdirectory)
-          .frame(width: Self.markSize, height: Self.markSize)
-          .accessibilityHidden(true)
+        // A flavour's own title carries its own mark; draw the logo once.
+        let custom = flavour.artwork.mastheadTitle(flavour.productName)
+        if custom == nil {
+          // The name next to it already says it; VoiceOver reads it once.
+          BrandImage(flavour.logo, in: flavour.logoSubdirectory)
+            .frame(width: Self.markSize, height: Self.markSize)
+            .accessibilityHidden(true)
+        }
         Group {
-          if let custom = flavour.artwork.mastheadTitle(flavour.productName) {
+          if let custom {
             custom
           } else {
             Text(flavour.productName)

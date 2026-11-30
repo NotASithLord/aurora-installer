@@ -648,7 +648,9 @@ struct OnePageInstallerView: View {
       }
       Button(planAction(plan)) {
         // Approve the exact plan and go straight to the password. If the
-        // helper is not ready the page stays here and says so.
+        // helper is not ready the page stays here and says so. On Ready to
+        // install, pressing Install is the acknowledgement (no backup gate).
+        if Self.usesSpaceScreen(plan) { session.setAcknowledged(true) }
         session.approve()
         if session.canStartInstallation {
           session.presentInstallCredentials()
@@ -656,7 +658,8 @@ struct OnePageInstallerView: View {
       }
       .auroraPrimaryButton()
       .disabled(
-        !acknowledged || session.isBusy || session.isEditingSize || session.planNeedsCheck
+        (!acknowledged && !Self.usesSpaceScreen(plan)) || session.isBusy
+          || session.isEditingSize || session.planNeedsCheck
           || session.prefetchState != .verified
       )
       .keyboardShortcut(.defaultAction)
@@ -796,7 +799,7 @@ struct OnePageInstallerView: View {
           onChangeSystem: locked ? nil : onChooseSystem,
           onChangeSpace: locked ? nil : { showsReview = false }
         ) {
-          acknowledgement(acknowledged, plan: plan).disabled(locked)
+          EmptyView()
         }
       }
       PrefetchStrip(
