@@ -37,7 +37,7 @@ struct DeveloperSetupView: View {
       initialValue: DeveloperSetupRequest(
         stub: initialStub ?? backend.stubOptions.first ?? .custom,
         customStub: initialCustomStub, mode: initialMode,
-        stubName: PlainLanguage.developerStubNameDefault, stubSize: "2.5 GB"))
+        stubName: PlainLanguage.developerStubNameDefault, stubSize: backend.defaultStubSize))
   }
 
   /// Why the primary action can't run, shown next to it; nil when it can.

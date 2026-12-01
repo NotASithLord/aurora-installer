@@ -229,10 +229,14 @@ struct AuroraAppleInstallerApp: App {
     developerMode && InstallerFlavour.current.allowsDeveloperMode && !developerChoosesDistribution
   }
 
-  /// What Developer setup can do in this run: everything in a simulation,
-  /// only today's stub override in the live installer.
+  /// What Developer setup can do in this run, driven by the active or
+  /// simulated Mac's board policy.
   private var developerBackend: any DeveloperSetupBackend {
-    isSimulation ? SimulatedDeveloperSetup() : LiveDeveloperSetup()
+    let device = MacHeaderDisplay.inspect(isSimulation: isSimulation)
+    return isSimulation
+      ? SimulatedDeveloperSetup(
+        deviceIdentifier: device.deviceIdentifier ?? MacHeaderDisplay.simulationDeviceIdentifier)
+      : LiveDeveloperSetup(deviceIdentifier: device.deviceIdentifier)
   }
 
   /// The removal sheet, from Developer setup's tools, when the Installation
