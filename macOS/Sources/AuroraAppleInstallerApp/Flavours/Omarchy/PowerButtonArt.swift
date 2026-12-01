@@ -26,8 +26,7 @@ struct PowerButtonArt: View {
     /// The image's size in pixels.
     let pixelSize: CGSize
     /// The key's highlight as a fraction of the image (x, y, width, height
-    /// from the top left), measured from the gold outline's pixels by
-    /// INSTALLER-UI-notes/omarchy/find-power-button-rect.py.
+    /// from the top left), measured from the gold outline's pixels.
     let key: CGRect
     /// The key's corner radius as a fraction of the key's height; 0.5 with
     /// a square rect is a circle.
