@@ -90,7 +90,7 @@ struct AuroraWelcomeView: View {
       "Omarchy Aurora combines Omarchy with Aurora's Arch Linux ARM hardware stack and is not "
         + "provided or endorsed by the Omarchy project."
     case .steamos:
-      "SteamOS (unofficial, Aurora) downloads Valve's SteamOS for ARM from Valve on first boot "
+      "Aurora SteamOS is unofficial: it downloads Valve's SteamOS for ARM from Valve on first boot "
         + "and adds Aurora's hardware support. It is not provided, endorsed or supported by "
         + "Valve. SteamOS and Steam are trademarks of Valve Corporation."
     case .debian:
