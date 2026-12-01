@@ -437,11 +437,11 @@ final class InstallerView: NSViewController, NSTextFieldDelegate, NSMenuItemVali
     } else if updating || model.recoveryInterface {
       message =
         "The startup software for “" + DestinationVolume.name
-        + "” is ready. Restart to start using it."
+        + "” is ready. Restart to begin using it."
     } else {
       message =
         systemName
-        + " is ready to start. Restart to start using it. To switch systems later, hold the power button at startup and pick one."
+        + " is ready. Restart to begin using it. To switch systems later, hold the power button at startup and pick one."
     }
     stack.addArrangedSubview(
       AuroraStyle.label(

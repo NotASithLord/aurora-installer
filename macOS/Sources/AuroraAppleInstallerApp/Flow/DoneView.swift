@@ -1,10 +1,11 @@
 import AuroraAppleInstallerTrustCore
 import SwiftUI
 
-/// All done (mockups Done and OmarchyDone): the flavour's mark and the new
-/// system's, one line on what happens next, two small facts about what
-/// starts, and the page's buttons right under them. The success glow
-/// swells once behind the marks; with Reduce Motion it is drawn still.
+/// All done (unified Finish screen for both flavours): Omarchy reveals its
+/// wordmark via `OmarchyLaserEtch` (matching upstream `omarchy-install-dashboard`);
+/// Aurora shows the Aurora + target marks over a glow. Both share the same
+/// compact layout, two startup facts, and keyboard-first Reboot/Restart action,
+/// fitting cleanly at 800×580, 840×680, and larger without clipping.
 struct InstallerDoneView<Actions: View>: View {
   let headline: String
   let detail: String
@@ -14,6 +15,7 @@ struct InstallerDoneView<Actions: View>: View {
 
   @Environment(\.installerFlavour) private var flavour
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.installerArtworkSettled) private var settled
   @State private var celebrated = false
 
   init(
@@ -37,9 +39,14 @@ struct InstallerDoneView<Actions: View>: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      Spacer(minLength: Space.xl)
-      VStack(spacing: Space.l) {
-        marks
+      Spacer(minLength: Space.m)
+      VStack(spacing: Space.m) {
+        if let flavourDone = flavour.artwork.doneMark() {
+          flavourDone
+            .padding(.bottom, Space.xs)
+        } else {
+          marks
+        }
         Text(headline)
           .font(Font.largeTitle.weight(.bold))
           .foregroundStyle(flavour.palette.text.color)
@@ -64,11 +71,11 @@ struct InstallerDoneView<Actions: View>: View {
           .padding(.top, Space.s)
       }
       .multilineTextAlignment(.center)
-      .offset(y: celebrated || reduceMotion ? 0 : Space.m)
-      .opacity(celebrated || reduceMotion ? 1 : 0)
-      Spacer(minLength: Space.xl)
+      .offset(y: celebrated || reduceMotion || settled ? 0 : Space.m)
+      .opacity(celebrated || reduceMotion || settled ? 1 : 0)
+      Spacer(minLength: Space.m)
       if let mark = flavour.artwork.footerMark() {
-        mark.padding(.bottom, Space.xl)
+        mark.padding(.bottom, Space.l)
       }
     }
     .padding(.horizontal, InstallerPage<EmptyView, EmptyView, EmptyView>.margin)
@@ -76,7 +83,7 @@ struct InstallerDoneView<Actions: View>: View {
     .background(alignment: .top) { InstallerBackdrop(strength: celebrated ? 1.4 : 1) }
     .background(flavour.palette.background.color)
     .onAppear {
-      guard !reduceMotion else {
+      guard !reduceMotion && !settled else {
         celebrated = true
         return
       }
@@ -88,12 +95,12 @@ struct InstallerDoneView<Actions: View>: View {
   private var marks: some View {
     HStack(spacing: Space.l) {
       BrandImage(flavour.logo, in: flavour.logoSubdirectory)
-        .frame(width: 56, height: 56)
+        .frame(width: 52, height: 52)
       Image(systemName: "plus")
         .font(InstallerTheme.heading)
         .foregroundStyle(flavour.palette.tertiaryText.color)
       if let target {
-        TargetLogo(target: target, size: 56)
+        TargetLogo(target: target, size: 52)
       }
     }
     .background {
@@ -101,11 +108,11 @@ struct InstallerDoneView<Actions: View>: View {
         .fill(
           RadialGradient(
             colors: flavour.palette.glow.map { $0.color.opacity(0.35) } + [.clear],
-            center: .center, startRadius: 0, endRadius: 110)
+            center: .center, startRadius: 0, endRadius: 100)
         )
-        .frame(width: 220, height: 220)
-        .scaleEffect(celebrated || reduceMotion ? 1 : 0.6)
-        .opacity(celebrated || reduceMotion ? 1 : 0)
+        .frame(width: 200, height: 200)
+        .scaleEffect(celebrated || reduceMotion || settled ? 1 : 0.6)
+        .opacity(celebrated || reduceMotion || settled ? 1 : 0)
         .accessibilityHidden(true)
     }
     .accessibilityHidden(true)
@@ -127,7 +134,7 @@ struct InstallerDoneView<Actions: View>: View {
       }
     }
     .multilineTextAlignment(.leading)
-    .padding(Space.l)
+    .padding(Space.m)
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(
       RoundedRectangle(cornerRadius: InstallerTheme.cardRadius, style: .continuous)
@@ -143,19 +150,18 @@ struct InstallerDoneView<Actions: View>: View {
 
 #Preview("Done") {
   InstallerDoneView(
-    headline: "You’re all set",
-    detail:
-      "Fedora Remix is installed. Your Mac will start it next. To switch, hold the power button at startup and pick a system.",
-    targetName: "Fedora Remix", restartMessage: nil
+    headline: "Installed Omarchy",
+    detail: "Restart your Mac to start Omarchy.",
+    targetName: "Omarchy", restartMessage: nil
   ) {
-    Button("Start macOS Instead") {}.auroraSecondaryButton()
-    Button("Restart into Fedora Remix") {}.auroraPrimaryButton()
+    Button("Reboot Now") {}.auroraPrimaryButton()
   }
   .frame(width: 840, height: 680)
+  .environment(\.installerFlavour, .omarchy)
 }
 
-/// All done's own words (mockups Done and OmarchyDone). Outside the view:
-/// a generic type can't hold static stored properties.
+/// All done's own words. Outside the view: a generic type can't hold static
+/// stored properties.
 enum InstallerDoneCopy {
   static let startsByDefault = "Starts by default"
   static let alsoOnThisMac = "Also on this Mac"

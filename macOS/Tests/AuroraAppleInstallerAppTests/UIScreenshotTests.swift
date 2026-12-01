@@ -217,6 +217,26 @@
                 volumeName: "Aurora Fedora Remix", device: .simulation, onReinstall: {})
             })
         })
+      screens.append(
+        Screen(name: "done-installed") { _ in
+          let targetName =
+            InstallerFlavour.current.id == .omarchy ? "Omarchy" : "Fedora Remix"
+          return AnyView(
+            Self.window(developerMode: false) {
+              InstallerDoneView(
+                headline: InstallerFlavour.current.id == .omarchy
+                  ? OmarchyStrings.current.finishTitle : "You’re all set",
+                detail: "Restart your Mac to start \(targetName).",
+                targetName: targetName, restartMessage: nil
+              ) {
+                Button(
+                  InstallerFlavour.current.id == .omarchy
+                    ? OmarchyStrings.current.finishReboot : "Restart"
+                ) {}
+                .auroraPrimaryButton()
+              }
+            })
+        })
 
       // Removal: the review, then the approval with the account fields a
       // live removal shows. Each is as tall as its content, up to the cap a

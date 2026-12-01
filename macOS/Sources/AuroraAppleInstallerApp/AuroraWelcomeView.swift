@@ -72,8 +72,10 @@ struct AuroraWelcomeView: View {
   nonisolated static func shown(
     _ distributions: [DistributionDescriptor], in flavour: InstallerFlavour
   ) -> [DistributionDescriptor] {
-    guard flavour.targetOrder != nil else { return distributions }
-    return flavour.offered(from: distributions)
+    if !flavour.allowsDistributionPicker || flavour.targetOrder != nil {
+      return flavour.offered(from: distributions)
+    }
+    return distributions
   }
 
   /// The full list instead of the hero card.
@@ -98,11 +100,12 @@ struct AuroraWelcomeView: View {
   var body: some View {
     if let welcome {
       InstallerPage(
-        header: InstallerPageHeader(device: device, channel: channel), step: .choose
+        header: InstallerPageHeader(device: device, channel: channel), step: .choose,
+        centersContent: true, scrolls: true, grows: true
       ) {
         welcome.view
       } note: {
-        EmptyView()
+        Text(OmarchyStrings.current.greeterHint)
       } actions: {
         Button("Install \(welcome.target.shortTitle)") {
           select(welcome.target)
@@ -113,7 +116,8 @@ struct AuroraWelcomeView: View {
       }
       .onAppear {
         // The one target is the choice, whatever came before.
-        if selection.distribution != welcome.target.distribution { select(welcome.target) }
+        let clamped = flavour.clampSelection(selection)
+        if selection != clamped { selection = clamped }
       }
     } else {
       chooser
@@ -140,6 +144,7 @@ struct AuroraWelcomeView: View {
                 Label("Back to \(featured.shortTitle)", systemImage: "arrow.left")
               }
               .buttonStyle(InstallerLinkButtonStyle())
+              .keyboardShortcut(.cancelAction)
             }
             choices
               .fixedSize(horizontal: false, vertical: true)
@@ -241,7 +246,7 @@ struct AuroraWelcomeView: View {
       SectionLabel(text: "Distribution")
       distributionGrid
       if selectedDistribution?.supportsDesktop == true {
-        SectionLabel(text: "Desktop").padding(.top, Space.m)
+        SectionLabel(text: "Desktop").padding(.top, Space.s)
         desktopChoice
       }
     }
@@ -352,7 +357,7 @@ struct AuroraWelcomeView: View {
         columns: Array(
           repeating: GridItem(.flexible(minimum: 0), spacing: Space.l, alignment: .top),
           count: Layout.desktopColumns),
-        spacing: Space.l
+        spacing: Space.m
       ) {
         ForEach(desktops) { desktop in
           SelectionCard(
@@ -361,12 +366,12 @@ struct AuroraWelcomeView: View {
           ) {
             selection.desktop = desktop.desktop
           } content: {
-            VStack(alignment: .leading, spacing: Space.s) {
+            VStack(alignment: .leading, spacing: Space.xs) {
               DesktopPreview(desktop: desktop).clipShape(RoundedRectangle(cornerRadius: 9))
               Text(desktop.title).font(InstallerTheme.label).lineLimit(1)
               Text(desktop.blurb).font(InstallerTheme.caption)
                 .foregroundStyle(.secondary).lineLimit(1)
-            }.padding(Space.m).frame(maxWidth: .infinity, alignment: .leading)
+            }.padding(Space.s).frame(maxWidth: .infinity, alignment: .leading)
           }
           .focused($focusedDesktop, equals: desktop.desktop)
           .chooserFrame("desktop-\(desktop.desktop.rawValue)", to: onLayoutFrame)

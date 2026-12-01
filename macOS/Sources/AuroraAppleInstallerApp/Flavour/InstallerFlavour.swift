@@ -90,6 +90,8 @@ protocol FlavourArtwork: Sendable {
     -> AnyView?
   /// The picture over the Installing title.
   @MainActor func installing() -> AnyView
+  /// The picture over the Finish / Done title, or nil for the standard marks.
+  @MainActor func doneMark() -> AnyView?
   /// A mark in every footer ("Powered by Aurora"), or nil.
   @MainActor func footerMark() -> AnyView?
   /// A card above About's Legal button ("Built on Aurora"), or nil.
@@ -102,6 +104,7 @@ extension FlavourArtwork {
     -> AnyView?
   { nil }
   @MainActor func installing() -> AnyView { AnyView(InstallingCanary()) }
+  @MainActor func doneMark() -> AnyView? { nil }
   @MainActor func footerMark() -> AnyView? { nil }
   @MainActor func aboutCard() -> AnyView? { nil }
 }
@@ -148,6 +151,11 @@ struct InstallerFlavour: Sendable, Identifiable {
   /// installable registry entry in registry order. An id this build can't
   /// install is left out.
   let targetOrder: [String]?
+  /// Alternate targets reachable besides `featuredTarget`. Nil means every
+  /// other installable target is reachable; an empty array gates off the
+  /// distribution picker everywhere (Welcome, Developer mode, menus, saved
+  /// state).
+  let alternates: [String]?
   /// The hero card's target, preselected. Nil: no hero; the list is the
   /// first screen.
   let featuredTarget: String?
@@ -188,8 +196,8 @@ struct InstallerFlavour: Sendable, Identifiable {
       id: id, productName: productName, logo: logo, logoSubdirectory: logoSubdirectory,
       palette: palette.developerMode, tagline: tagline, website: website,
       sourceCode: sourceCode, credit: credit, aboutLinks: aboutLinks, targetOrder: targetOrder,
-      featuredTarget: featuredTarget, featuredNote: featuredNote, steps: steps,
-      stepBar: stepBar, stepBarStyle: stepBarStyle, showsChannels: showsChannels,
+      alternates: alternates, featuredTarget: featuredTarget, featuredNote: featuredNote,
+      steps: steps, stepBar: stepBar, stepBarStyle: stepBarStyle, showsChannels: showsChannels,
       allowsDeveloperMode: allowsDeveloperMode, hiddenOptions: hiddenOptions,
       updateFeed: updateFeed, artwork: artwork)
   }
@@ -200,11 +208,41 @@ struct InstallerFlavour: Sendable, Identifiable {
     InstallerFlavour(
       id: id, productName: productName, logo: logo, logoSubdirectory: logoSubdirectory,
       palette: palette, tagline: tagline, website: website, sourceCode: sourceCode,
-      credit: credit, aboutLinks: aboutLinks, targetOrder: targetOrder,
-      featuredTarget: featuredTarget, featuredNote: featuredNote, steps: steps,
-      stepBar: items, stepBarStyle: stepBarStyle, showsChannels: showsChannels,
+      credit: credit, aboutLinks: aboutLinks, targetOrder: targetOrder, alternates: alternates,
+      featuredTarget: featuredTarget, featuredNote: featuredNote, steps: steps, stepBar: items,
+      stepBarStyle: stepBarStyle, showsChannels: showsChannels,
       allowsDeveloperMode: allowsDeveloperMode, hiddenOptions: hiddenOptions,
       updateFeed: updateFeed, artwork: artwork)
+  }
+
+  /// Whether this flavour allows picking among multiple distributions.
+  /// False when `alternates` is empty (e.g. Omarchy Mac Installer).
+  var allowsDistributionPicker: Bool {
+    guard let alternates else { return true }
+    return !alternates.isEmpty
+  }
+
+  /// Whether the review screen shows an on-screen encryption switch.
+  /// False when encryption is a hidden keyboard shortcut (Omarchy: ⌘E).
+  var showsVisibleEncryptionOption: Bool {
+    !hiddenOptions.contains { $0.kind == .encryption }
+  }
+
+  /// Forces `selection` onto this flavour's sole target whenever the
+  /// distribution picker is gated off, so saved state, menus, or Developer
+  /// mode can never reach another distribution.
+  func clampSelection(
+    _ selection: AuroraInstallationSelection,
+    registry: [DistributionDescriptor] = DistributionRegistry.all
+  ) -> AuroraInstallationSelection {
+    guard !allowsDistributionPicker else { return selection }
+    let allowedID = featuredTarget ?? targetOrder?.first
+    if let allowedID,
+      let descriptor = registry.first(where: { $0.targetID == allowedID })
+    {
+      return AuroraInstallationSelection(descriptor)
+    }
+    return selection
   }
 
   func has(_ step: InstallerFlowStep) -> Bool { steps.contains(step) }
@@ -228,6 +266,13 @@ struct InstallerFlavour: Sendable, Identifiable {
       let entry = registry.first(where: { $0.targetID == featuredTarget })
     {
       pool.insert(entry, at: 0)
+    }
+    guard allowsDistributionPicker else {
+      let soleID = featuredTarget ?? targetOrder?.first
+      if let soleID, let sole = pool.first(where: { $0.targetID == soleID }) {
+        return [sole]
+      }
+      return []
     }
     guard let targetOrder else {
       guard let featuredTarget,
@@ -271,6 +316,7 @@ extension InstallerFlavour {
         url: url("https://github.com/aurora-silicon/aurora-installer/blob/main/LICENSE")),
     ],
     targetOrder: nil,
+    alternates: nil,
     featuredTarget: "omarchy",
     featuredNote: "Our flagship, tuned for Apple silicon.",
     steps: [.choose, .space, .review, .install, .restart, .done],
@@ -287,14 +333,15 @@ extension InstallerFlavour {
     updateFeed: nil,
     artwork: StandardArtwork())
 
-  /// Omarchy Mac Installer: Omarchy only, Omarchy's brand, no review
-  /// screen; Command-E turns encryption off or on.
+  /// Omarchy Mac Installer: Omarchy only (empty alternates: no distro picker
+  /// anywhere), Omarchy's brand, compact Field/Value review table; Command-E
+  /// turns encryption off or on (default on).
   static let omarchy = InstallerFlavour(
     id: .omarchy,
     productName: "Omarchy Mac Installer",
     logo: "omarchy", logoSubdirectory: "DistributionLogos",
     palette: .omarchy,
-    tagline: "Omarchy, made at home on Apple silicon.",
+    tagline: "Beautiful, Fun & Agentic Linux by DHH",
     website: url("https://omarchy.org"),
     sourceCode: url("https://github.com/aurora-silicon/aurora-installer"),
     credit: "Made with ♥ by Omarchy Team M & The Community",
@@ -305,13 +352,14 @@ extension InstallerFlavour {
         url: url("https://github.com/aurora-silicon/omarchy-mac/blob/main/LICENSE")),
     ],
     targetOrder: ["omarchy"],
+    alternates: [],
     featuredTarget: "omarchy",
     featuredNote: nil,
-    steps: [.choose, .space, .install, .restart, .done],
+    steps: [.choose, .space, .review, .install, .restart, .done],
     stepBar: [
       StepBarItem(title: "Welcome", steps: [.choose]),
       StepBarItem(title: "Space", steps: [.space]),
-      StepBarItem(title: "Install", steps: [.install]),
+      StepBarItem(title: "Install", steps: [.review, .install]),
       StepBarItem(title: "Finish", steps: [.restart, .done]),
     ],
     stepBarStyle: .numberedMono,

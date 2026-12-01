@@ -260,11 +260,10 @@ struct AuroraAppleInstallerApp: App {
         backend: developerBackend,
         onContinue: { request in
           stubOverride = DeveloperMode.shared.stubOverride
-          if request.mode.choosesDistribution {
+          if request.mode.choosesDistribution && InstallerFlavour.current.allowsDistributionPicker {
             developerChoosesDistribution = true
           } else {
-            // Only a simulation offers these modes today; it rehearses the
-            // flow without a disk.
+            selection = InstallerFlavour.current.clampSelection(selection)
             choosingSystem = false
             generation = UUID()
           }
@@ -366,7 +365,7 @@ struct AuroraAppleInstallerApp: App {
         checkedPendingInstallation = true
         do {
           if let hint = try LiveInstallerEnvironment.pendingJobStore().load() {
-            selection = hint.ticket.selection
+            selection = InstallerFlavour.current.clampSelection(hint.ticket.selection)
             choosingSystem = false
           }
         } catch {
@@ -454,7 +453,7 @@ struct AuroraAppleInstallerApp: App {
         }
       #endif
       CommandMenu("Installation") {
-        Button("Choose a System") {
+        Button(InstallerFlavour.current.allowsDistributionPicker ? "Choose a System" : "Back to Welcome") {
           liveSession?.cancelPrefetchOnQuit()
           liveSession = nil
           developerChoosesDistribution = false

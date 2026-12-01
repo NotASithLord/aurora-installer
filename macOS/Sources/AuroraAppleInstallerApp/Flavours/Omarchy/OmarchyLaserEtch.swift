@@ -27,6 +27,7 @@ struct OmarchyLaserEtch: View {
   var onFinished: (@MainActor () -> Void)? = nil
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.installerArtworkSettled) private var settled
   @State private var start = Date()
   @State private var isDone = false
 
@@ -34,7 +35,7 @@ struct OmarchyLaserEtch: View {
 
   var body: some View {
     let plan = Self.plan(settle: settle)
-    let still = reduceMotion || isDone
+    let still = reduceMotion || settled || isDone
     TimelineView(.animation(minimumInterval: 1.0 / 120, paused: still)) { timeline in
       Canvas { context, size in
         let frame =
@@ -49,7 +50,7 @@ struct OmarchyLaserEtch: View {
     )
     .task {
       start = Date()
-      if !reduceMotion {
+      if !reduceMotion && !settled {
         try? await Task.sleep(for: .seconds(Double(plan.totalFrames) / Self.frameRate))
         guard !Task.isCancelled else { return }
       }

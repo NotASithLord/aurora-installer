@@ -1,23 +1,22 @@
 import AuroraAppleInstallerTrustCore
 import SwiftUI
 
-/// The Omarchy flavour's first screen (mockup OmarchyWelcome), in place of
-/// the chooser: the pixel wordmark, "On your Mac.", the pitch, two facts,
-/// and a small terminal card. The page template around it draws the
-/// masthead, the step bar, the credit footer and Install Omarchy.
-///
-/// Two columns at every window size, as the mockup lays it out: the copy at
-/// the left, the terminal card at the right. The column is at least 720
-/// points wide, which leaves the copy about 390.
+/// The Omarchy flavour's first screen, in place of any distribution picker:
+/// the pixel wordmark, Omarchy's upstream greeter tagline ("Beautiful, Fun &
+/// Agentic Linux by DHH"), two concise Apple silicon facts, and the Osaka
+/// Jade terminal card. The page template draws the masthead, the step bar,
+/// the credit footer ("Made with ♥ by Omarchy Team M & The Community" +
+/// "Powered by Aurora") and the primary Install Omarchy button (Return).
 struct OmarchyWelcome: View {
   let target: any InstallTarget
+  var strings: OmarchyStrings = .current
   @Environment(\.installerFlavour) private var flavour
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-  static let terminalWidth: CGFloat = 300
-  static let terminalHeight: CGFloat = 220
-  /// The wordmark's width in the mockup (405 by 95 for 81 by 19 cells).
-  static let wordmarkWidth: CGFloat = 360
+  static let terminalWidth: CGFloat = 290
+  static let terminalHeight: CGFloat = 210
+  /// The wordmark's width (405 by 95 for 81 by 19 cells).
+  static let wordmarkWidth: CGFloat = 350
 
   var body: some View {
     HStack(alignment: .center, spacing: Space.xl) {
@@ -32,27 +31,27 @@ struct OmarchyWelcome: View {
       OmarchyWordmark()
         .frame(maxWidth: Self.wordmarkWidth, alignment: .leading)
         .accessibilityLabel(target.displayName)
-      Text("On your Mac.")
-        .font(Font.largeTitle.weight(.bold))
+      Text(strings.greeterTagline)
+        .font(Font.title2.weight(.bold))
         .foregroundStyle(flavour.palette.text.color)
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityAddTraits(.isHeader)
-        .padding(.top, Space.l)
+        .padding(.top, Space.s)
       Text(Self.pitch(for: target))
         .font(InstallerTheme.body)
         .foregroundStyle(flavour.palette.secondaryText.color)
         .fixedSize(horizontal: false, vertical: true)
-      VStack(alignment: .leading, spacing: Space.s) {
+      VStack(alignment: .leading, spacing: Space.xs) {
         fact("macOS stays as it is")
         fact("One restart to finish")
       }
-      .padding(.top, Space.xs)
+      .padding(.top, Space.xxs)
     }
   }
 
-  /// The target's pitch, then where it lives.
+  /// Concise Apple silicon context beneath the upstream tagline.
   static func pitch(for target: any InstallTarget) -> String {
-    [target.pitch, "It lives next to macOS, and you pick which one to start."]
-      .compactMap { $0 }.joined(separator: " ")
+    "Tuned for Apple silicon. Lives alongside macOS — pick either at startup."
   }
 
   private func fact(_ text: String) -> some View {
@@ -98,8 +97,8 @@ struct OmarchyWelcome: View {
   }
 }
 
-/// The terminal card's "_", blinking every 1.1 s as in the mockup; still
-/// with Reduce Motion or in settled artwork (the screenshot harness).
+/// The terminal card's "_", blinking every 1.1 s; still with Reduce Motion
+/// or in settled artwork (the screenshot harness).
 private struct BlinkingCursor: View {
   var animated: Bool
   @Environment(\.installerArtworkSettled) private var settled
