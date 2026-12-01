@@ -342,6 +342,9 @@ struct OnePageInstallerView: View {
       if let stubNote = plan.stubOverrideNote {
         CautionCallout(text: stubNote)
       }
+      if let speakerNote = plan.speakerFillNote, !plan.updatesBootLoader {
+        speakerFillCallout(speakerNote)
+      }
       if ExperimentalMac.thisMac, !plan.preservesStage1 {
         experimentalNote
       }
@@ -671,6 +674,9 @@ struct OnePageInstallerView: View {
       if let warning = handoff.warning {
         CautionCallout(text: warning)
       }
+      if let notice = handoff.notice {
+        speakerFillCallout(notice)
+      }
       ForEach(handoff.steps) { step in
         RecoveryStepRow(step: step)
       }
@@ -693,6 +699,9 @@ struct OnePageInstallerView: View {
         if let message = session.restartMessage {
           CautionCallout(text: message)
         }
+        if let notice = completion.notice {
+          speakerFillCallout(notice).multilineTextAlignment(.leading)
+        }
       }
       .multilineTextAlignment(.center)
       .frame(maxWidth: .infinity)
@@ -703,7 +712,20 @@ struct OnePageInstallerView: View {
           .font(InstallerTheme.body)
           .foregroundStyle(InstallerTheme.secondaryText)
           .fixedSize(horizontal: false, vertical: true)
+        if let notice = completion.notice {
+          speakerFillCallout(notice)
+        }
       }
+    }
+  }
+
+  /// The speaker caution with a link to the collection steps.
+  private func speakerFillCallout(_ text: String) -> some View {
+    VStack(alignment: .leading, spacing: Space.xs) {
+      CautionCallout(text: text)
+      Link(PlainLanguage.speakerFillLink, destination: PlainLanguage.speakerFillURL)
+        .font(InstallerTheme.detail)
+        .disabled(session.isSimulation)
     }
   }
 

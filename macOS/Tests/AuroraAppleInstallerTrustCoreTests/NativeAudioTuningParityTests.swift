@@ -313,6 +313,57 @@
       XCTAssertNotNil(try fill(Self.readback))
     }
 
+    /// Each snapshot says what became of its fill, and a kept bundle
+    /// records that for the helper to report with the job.
+    func testTheFillStatusSaysWhatBecameOfTheFill() throws {
+      let pinned = String(repeating: "5a", count: 32)
+      let other = String(repeating: "6b", count: 32)
+      let root = try copiedRoot()
+      let tree = try NativeHandoffFileTree(root, protected: true, owner: geteuid())
+      func device(_ name: String) throws -> Inputs.Device {
+        let entry = try XCTUnwrap(Self.cases[name])
+        return Inputs.Device(
+          acousticID: entry.acoustic, thieleSmall: entry.thieleSmall, build: entry.build,
+          speakerID: entry.speaker, board: "j999",
+          unitID: Inputs.unitID(Data("SYNTHETIC0A".utf8)))
+      }
+      func status(_ name: String, _ readback: @escaping Fill.Reader) throws -> SpeakerFillStatus? {
+        try XCTUnwrap(
+          Inputs.snapshot(
+            root: root, tree: tree, owner: geteuid(), device: device(name), readback: readback)
+        ).paramFillStatus
+      }
+      XCTAssertEqual(try status("aid97", Self.readback), .collected)
+      // A full preset: nothing to fill, and the unit is never loaded.
+      XCTAssertEqual(
+        try status("aid98", { _, _, _ in throw Fill.Failure("never called") }), .notNeeded)
+      XCTAssertEqual(
+        try status(
+          "aid97", Fill.pinned(Self.readback, componentSHA256: pinned, installed: { other })),
+        .componentMismatch)
+      XCTAssertEqual(
+        try status("aid97", { _, _, _ in throw Fill.Failure("synthetic failure") }),
+        .readbackFailed)
+      XCTAssertEqual(
+        try status(
+          "aid97", Fill.pinned(Self.readback, componentSHA256: other, installed: { other })),
+        .readbackFailed)
+
+      // The step records the status of the bundle it keeps.
+      let skipped = try XCTUnwrap(
+        Inputs.snapshot(
+          root: root, tree: tree, owner: geteuid(), device: device("aid97"),
+          readback: Fill.pinned(Self.readback, componentSHA256: pinned, installed: { other })))
+      SpeakerFillRecord.process.reset()
+      let kept = try Inputs.collect({ _ in skipped }, owner: geteuid())
+      XCTAssertFalse(kept.package.isEmpty)
+      XCTAssertEqual(SpeakerFillRecord.process.take(), .componentMismatch)
+      XCTAssertNil(SpeakerFillRecord.process.take())
+      // No tuning, no status.
+      _ = try Inputs.collect({ _ in nil }, owner: geteuid())
+      XCTAssertNil(SpeakerFillRecord.process.take())
+    }
+
     func testSavedIDsOutsideTheSchemaAreRefused() throws {
       let base = Fill.baseIDs.sorted()
       func strip(_ ids: [UInt32]) throws -> Data {

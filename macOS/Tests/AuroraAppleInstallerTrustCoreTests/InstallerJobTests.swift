@@ -508,6 +508,70 @@
       XCTAssertEqual(older.phase, .running)
     }
 
+    func testTheSpeakerFillStatusTravelsWithTheJobAndOlderRepliesStillDecode() throws {
+      let request = try request()
+      var snapshot = InstallerJobSnapshot(
+        identifier: request.ticket.identifier, bindingDigest: request.ticket.bindingDigest,
+        selection: request.ticket.selection, phase: .succeeded, plan: nil,
+        transcript: Data("result\n".utf8), installConf: .recorded, failure: nil,
+        journal: Data(), journalOffset: 0, recoveryAttempt: nil, recoveryRetryAvailable: false,
+        startOverAvailable: nil)
+      for status in [
+        SpeakerFillStatus.collected, .notNeeded, .componentMismatch, .readbackFailed,
+      ] {
+        snapshot.speakerFill = status
+        let decoded = try JSONDecoder().decode(
+          InstallerJobSnapshot.self, from: JSONEncoder().encode(snapshot))
+        XCTAssertEqual(decoded.speakerFill, status)
+      }
+      var fields = try XCTUnwrap(
+        JSONSerialization.jsonObject(with: JSONEncoder().encode(snapshot)) as? [String: Any])
+      XCTAssertEqual(fields["speakerFill"] as? String, "readback_failed")
+      // An older helper says nothing: no notice.
+      fields.removeValue(forKey: "speakerFill")
+      let older = try JSONDecoder().decode(
+        InstallerJobSnapshot.self, from: JSONSerialization.data(withJSONObject: fields))
+      XCTAssertNil(older.speakerFill)
+      XCTAssertEqual(older.phase, .succeeded)
+      // A value this build can't read fails the reply.
+      for malformed: Any in ["muted", 1, ["collected"]] {
+        fields["speakerFill"] = malformed
+        XCTAssertThrowsError(
+          try JSONDecoder().decode(
+            InstallerJobSnapshot.self, from: JSONSerialization.data(withJSONObject: fields)))
+      }
+    }
+
+    func testTheSpeakerFillStatusIsSavedWithTheResultAndKeptByARetryWithoutOne() throws {
+      let root = try workspace()
+      let jobs = InstallerJobRegistry(workingDirectory: root, work: HelperWorkState())
+      let request = try request()
+      XCTAssertTrue(try jobs.begin(request, initiatingUID: 501))
+      let status = InstallerJobStatusRequest(ticket: request.ticket, journalOffset: 0)
+      jobs.note(request.ticket.identifier, speakerFill: .componentMismatch)
+      // A later run that collected no tuning keeps it.
+      jobs.note(request.ticket.identifier, speakerFill: nil)
+      XCTAssertEqual(try jobs.status(status, initiatingUID: 501).speakerFill, .componentMismatch)
+      jobs.finish(
+        request.ticket.identifier, result: .success((Data("transcript\n".utf8), .recorded)))
+      // A finished job's status no longer changes.
+      jobs.note(request.ticket.identifier, speakerFill: .collected)
+      let restarted = InstallerJobRegistry(workingDirectory: root, work: HelperWorkState())
+      XCTAssertEqual(
+        try restarted.status(status, initiatingUID: 501).speakerFill, .componentMismatch)
+    }
+
+    func testTheSpeakerFillRecordIsTakenOncePerRun() {
+      let record = SpeakerFillRecord()
+      XCTAssertNil(record.take())
+      record.record(.collected)
+      record.reset()
+      XCTAssertNil(record.take())
+      record.record(.readbackFailed)
+      XCTAssertEqual(record.take(), .readbackFailed)
+      XCTAssertNil(record.take())
+    }
+
     func testTerminalResultSurvivesHelperRestartWithTheSameHandoffOutcome() throws {
       let root = try workspace()
       let first = InstallerJobRegistry(workingDirectory: root, work: HelperWorkState())

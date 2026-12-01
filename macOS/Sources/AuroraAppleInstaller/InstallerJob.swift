@@ -95,6 +95,7 @@
     let preparation: (@Sendable (String) -> Void)?
     private let lock = NSLock()
     private var handoff: InstallConfHandoff?
+    private var fill: SpeakerFillStatus?
 
     public init(
       bindingDigest: String, selection: AuroraInstallationSelection,
@@ -109,7 +110,14 @@
     }
 
     public var installConfHandoff: InstallConfHandoff? { lock.withLock { handoff } }
-    func completed(_ value: InstallConfHandoff) { lock.withLock { handoff = value } }
+    /// What became of the lsm2 parameter fill; nil when the helper said nothing.
+    public var speakerFill: SpeakerFillStatus? { lock.withLock { fill } }
+    func completed(_ value: InstallConfHandoff, speakerFill: SpeakerFillStatus? = nil) {
+      lock.withLock {
+        handoff = value
+        fill = speakerFill
+      }
+    }
   }
 
   enum InstallerJobXPCCodec {
@@ -273,6 +281,9 @@
     /// The job's Installer Log lines after the cursor the app asked with.
     /// Older helpers, and requests without a cursor, never carry it.
     public var log: InstallerLogBatch? = nil
+    /// What became of this Mac's lsm2 parameter fill. Older helpers never
+    /// report it, and then the app tells the owner nothing about it.
+    public var speakerFill: SpeakerFillStatus? = nil
 
     public var initialFailureWithoutDiskChanges: EngineXPCSubmissionError? {
       guard phase == .failed, recoveryAttempt == nil, let failure, failure.diskUnchanged else {
@@ -316,7 +327,7 @@
     enum CodingKeys: String, CodingKey {
       case identifier, bindingDigest, selection, phase, plan, transcript, installConf, failure
       case journal, journalOffset, recoveryAttempt, recoveryRetryAvailable, startOverAvailable
-      case preparationStep, log
+      case preparationStep, log, speakerFill
     }
 
     /// As synthesized, except that the log is display only: a log this build
@@ -339,6 +350,8 @@
       startOverAvailable = try container.decodeIfPresent(Bool.self, forKey: .startOverAvailable)
       preparationStep = try container.decodeIfPresent(String.self, forKey: .preparationStep)
       log = try? container.decodeIfPresent(InstallerLogBatch.self, forKey: .log)
+      // Absent is no notice; a value this build can't read fails the reply.
+      speakerFill = try container.decodeIfPresent(SpeakerFillStatus.self, forKey: .speakerFill)
     }
   }
 
@@ -386,6 +399,8 @@
     var plan: InstallerJobPlanIdentity?
     var transcript: Data?
     var installConf: InstallConfHandoff?
+    /// Older helpers' records have none.
+    var speakerFill: SpeakerFillStatus?
     var failure: InstallerJobFailure?
     var retainedPackageName: String?
     var recoveryAttempt: UUID?
@@ -612,6 +627,20 @@
       }
     }
 
+    /// The speaker fill status of a job's engine run, kept with its record
+    /// and saved with its result. Nil (a run that collected no speaker
+    /// tuning, such as a retry past it) keeps what an earlier run recorded.
+    func note(_ identifier: UUID, speakerFill: SpeakerFillStatus?) {
+      guard let speakerFill else { return }
+      lock.withLock {
+        guard var record = records[identifier],
+          record.phase == .preparing || record.phase == .running
+        else { return }
+        record.speakerFill = speakerFill
+        records[identifier] = record
+      }
+    }
+
     /// The step a job is on, for status while it runs.
     func note(_ identifier: UUID, step: String) {
       lock.withLock {
@@ -652,6 +681,7 @@
         recoveryRetryAvailable: retryAvailable(record),
         startOverAvailable: abandonAvailable(record), preparationStep: step)
       snapshot.log = log
+      snapshot.speakerFill = record.speakerFill
       return snapshot
     }
 

@@ -97,9 +97,17 @@
       case .installing:
         return [(.progress, "Installation started")]
       case .awaitingRecovery(let handoff):
-        return [(.progress, "Disk changes finished. Next: \(handoff.headline)")]
+        var lines: [(InstallerLogLevel, String)] = [
+          (.progress, "Disk changes finished. Next: \(handoff.headline)")
+        ]
+        if let notice = handoff.notice { lines.append((.progress, notice)) }
+        return lines
       case .done(let completion):
-        return [(.progress, "\(completion.headline) \(completion.subheadline)")]
+        var lines: [(InstallerLogLevel, String)] = [
+          (.progress, "\(completion.headline) \(completion.subheadline)")
+        ]
+        if let notice = completion.notice { lines.append((.progress, notice)) }
+        return lines
       case .failed(let failure):
         return failureLines(failure.headline, failure)
       }

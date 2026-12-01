@@ -1190,7 +1190,7 @@
             HandoffDisplay(
               headline: handoff.headline,
               steps: PlainLanguage.bootLoaderUpdateRecoverySteps(volumeName: name),
-              warning: handoff.warning))
+              warning: handoff.warning, notice: handoff.notice))
         } else {
           phase = .done(completion)
         }

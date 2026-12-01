@@ -29,6 +29,10 @@ final class LiveInstallerEnvironment: InstallerEnvironment, @unchecked Sendable 
   private let stubOverrideRefusal: String?
   /// The override's warning is logged once per session, not per size change.
   private var loggedStubOverrideWarning: String?
+  /// Whether this Mac's AudioDSP component differs from the pinned restore
+  /// image's, checked once per session: hashing it again on every size
+  /// change would only repeat the answer.
+  private var speakerFillComponentDiffers: Bool?
 
   init(
     selection: AuroraInstallationSelection = AuroraInstallationSelection(),
@@ -821,6 +825,19 @@ final class LiveInstallerEnvironment: InstallerEnvironment, @unchecked Sendable 
         "\(PlainLanguage.badge(for: channel)) · \(release.assets.payload.fileURL.lastPathComponent)"
     )
     display.stubOverrideNote = stubWarning
+    // A preserved reinstall collects the speaker tuning again; a boot loader
+    // update does not, and its view leaves the note out.
+    let checked = lock.withLock { speakerFillComponentDiffers }
+    let differs = checked ?? SpeakerFillPreflight.componentDiffersOnThisMac()
+    if checked == nil {
+      lock.withLock { speakerFillComponentDiffers = differs }
+      if differs {
+        InstallerLog.progress(
+          "Planning: this Mac's AudioDSP component differs from the pinned restore image's; "
+            + "if a speaker preset needs the lsm2 fill, it can't be collected on this macOS")
+      }
+    }
+    if differs { display.speakerFillNote = PlainLanguage.speakerFillCaution }
     return .plan(display)
   }
 
@@ -1114,7 +1131,8 @@ final class LiveInstallerEnvironment: InstallerEnvironment, @unchecked Sendable 
     let identity = try requireMatchingJobDevice(snapshot)
     let transcript = try AppleInstallerTrustCore().validateEngineTranscript(bytes)
     let progress = try InstallerExecutionProgress(observing: identity, transcript: transcript)
-    return Self.completionDisplay(progress, installConf: handoff)
+    return Self.completionDisplay(
+      progress, installConf: handoff, speakerFill: snapshot.speakerFill)
   }
 
   private func retryPendingRecovery(
@@ -1269,7 +1287,8 @@ final class LiveInstallerEnvironment: InstallerEnvironment, @unchecked Sendable 
     }
     try pendingStore.clear()
     discardDownloadsIfFinished(progress.nextAction)
-    return Self.completionDisplay(progress, installConf: installConf)
+    return Self.completionDisplay(
+      progress, installConf: installConf, speakerFill: jobContext.speakerFill)
   }
 
   /// Stages the approved Reset plan's Stage 1 for its installation. The helper
@@ -1578,35 +1597,49 @@ final class LiveInstallerEnvironment: InstallerEnvironment, @unchecked Sendable 
 
   static func completionDisplay(
     _ progress: InstallerExecutionProgress,
-    installConf: InstallConfHandoff = .recorded
+    installConf: InstallConfHandoff = .recorded,
+    speakerFill: SpeakerFillStatus? = nil
+  ) -> CompletionDisplay {
+    completionDisplay(
+      nextAction: progress.nextAction, requiredHumanSteps: progress.requiredHumanSteps,
+      installConf: installConf, speakerFill: speakerFill)
+  }
+
+  static func completionDisplay(
+    nextAction: InstallerNextAction,
+    requiredHumanSteps: [String],
+    installConf: InstallConfHandoff = .recorded,
+    speakerFill: SpeakerFillStatus? = nil
   ) -> CompletionDisplay {
     let handoff: HandoffDisplay?
     let warning = PlainLanguage.installConfWarning(installConf)
-    switch progress.nextAction {
+    let notice = PlainLanguage.speakerFillWarning(speakerFill)
+    switch nextAction {
     case .enterRecovery:
       handoff = HandoffDisplay(
         headline: PlainLanguage.recoveryHeadline,
-        steps: PlainLanguage.recoverySteps(for: progress.requiredHumanSteps),
-        warning: warning
+        steps: PlainLanguage.recoverySteps(for: requiredHumanSteps),
+        warning: warning, notice: notice
       )
     case .attachInstallationMedia:
       handoff = HandoffDisplay(
         headline: PlainLanguage.mediaHeadline,
-        steps: PlainLanguage.recoverySteps(for: progress.requiredHumanSteps),
-        warning: warning
+        steps: PlainLanguage.recoverySteps(for: requiredHumanSteps),
+        warning: warning, notice: notice
       )
     default:
       handoff = nil
     }
 
     return CompletionDisplay(
-      nextAction: progress.nextAction,
-      headline: progress.nextAction == .verifyInstalledSystem
+      nextAction: nextAction,
+      headline: nextAction == .verifyInstalledSystem
         ? PlainLanguage.doneHeadline : PlainLanguage.recoveryHeadline,
       subheadline: PlainLanguage.nextActionMessage(
-        progress.nextAction, installConf: installConf),
+        nextAction, installConf: installConf),
       verified: PlainLanguage.doneVerifiedRows,
-      handoff: handoff
+      handoff: handoff,
+      notice: notice
     )
   }
 

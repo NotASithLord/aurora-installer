@@ -500,6 +500,31 @@
       ]
     }
 
+    // MARK: Speaker fill
+
+    /// Where the owner reads how to run `collect-lsm2-fill` on macOS.
+    public static let speakerFillURL = URL(
+      string:
+        "https://github.com/aurora-silicon/speakerguardd/blob/main/packaging/upgrade/README.md")!
+    public static let speakerFillLink = "How to collect the speaker fill"
+
+    /// Done: shown only when this Mac's speakers needed the lsm2 parameter
+    /// fill and the installer could not collect it.
+    public static let speakerFillMissing =
+      "The built-in speakers will stay muted on Linux. This Mac’s speaker tuning needs a value the installer couldn’t read on this macOS. To unmute them, run collect-lsm2-fill once on this Mac in macOS 27.2 or 27.2.1, as described at \(speakerFillURL.absoluteString)."
+
+    /// Ready: this Mac's AudioDSP component is not the pinned restore
+    /// image's, so a fill, if this Mac needs one, will not be collected.
+    public static let speakerFillCaution =
+      "If this Mac’s speakers need a value from macOS 27.2, the installer can’t read it on this version of macOS, and the built-in speakers will stay muted on Linux until you run collect-lsm2-fill once on this Mac in macOS 27.2 or 27.2.1. The installer tells you when it finishes. Steps: \(speakerFillURL.absoluteString)"
+
+    /// The Done screen's speaker line for `status`, or nil when there is
+    /// nothing to tell: the fill was collected, not needed, or not reported.
+    public static func speakerFillWarning(_ status: SpeakerFillStatus?) -> String? {
+      guard let status, status.leavesSpeakersMuted else { return nil }
+      return speakerFillMissing
+    }
+
     public static func installConfWarning(_ installConf: InstallConfHandoff) -> String? {
       switch installConf {
       case .recorded:

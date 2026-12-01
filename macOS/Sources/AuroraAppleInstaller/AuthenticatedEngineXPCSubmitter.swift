@@ -645,7 +645,7 @@
           throw failure
         }
         let (transcript, handoff) = try snapshot.requireResult()
-        context.completed(handoff)
+        context.completed(handoff, speakerFill: snapshot.speakerFill)
         return transcript
       } catch let error as EngineXPCSubmissionError where error == .machineOwnerCredentialsRejected
       {

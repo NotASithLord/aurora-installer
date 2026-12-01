@@ -151,6 +151,9 @@
     public private(set) var updatesBootLoader = false
     /// One line while a developer's macOS stub override is in effect.
     public var stubOverrideNote: String?
+    /// `PlainLanguage.speakerFillCaution` when this Mac's AudioDSP component
+    /// already differs from the pinned restore image's.
+    public var speakerFillNote: String?
 
     /// The same reset plan, used to update only the installation's boot loader.
     public func forBootLoaderUpdate() -> PlanDisplay {
@@ -431,11 +434,16 @@
     public let headline: String
     public let steps: [RecoveryStep]
     public let warning: String?
+    /// A second caution, such as speakers that stay muted on Linux.
+    public let notice: String?
 
-    public init(headline: String, steps: [RecoveryStep], warning: String? = nil) {
+    public init(
+      headline: String, steps: [RecoveryStep], warning: String? = nil, notice: String? = nil
+    ) {
       self.headline = headline
       self.steps = steps
       self.warning = warning
+      self.notice = notice
     }
   }
 
@@ -445,19 +453,24 @@
     public let subheadline: String
     public let verified: [PlanFactRow]
     public let handoff: HandoffDisplay?
+    /// A caution for the finished installation, such as speakers that stay
+    /// muted on Linux (`PlainLanguage.speakerFillWarning`).
+    public let notice: String?
 
     public init(
       nextAction: InstallerNextAction,
       headline: String,
       subheadline: String,
       verified: [PlanFactRow],
-      handoff: HandoffDisplay?
+      handoff: HandoffDisplay?,
+      notice: String? = nil
     ) {
       self.nextAction = nextAction
       self.headline = headline
       self.subheadline = subheadline
       self.verified = verified
       self.handoff = handoff
+      self.notice = notice
     }
   }
 

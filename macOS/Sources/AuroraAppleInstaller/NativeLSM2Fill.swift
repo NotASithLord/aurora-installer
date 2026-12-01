@@ -41,6 +41,12 @@
     struct Failure: Error, Equatable, CustomStringConvertible {
       let description: String
       init(_ description: String) { self.description = description }
+
+      /// The installed AudioDSP component is not the pinned restore image's
+      /// (`pinned`), so the unit is never hosted.
+      static let componentMismatch = Failure(
+        "this Mac's AudioDSP component is not the pinned restore image's; the lsm2 unit is "
+          + "not hosted")
     }
 
     /// The helper executable that runs the readback, set by the helper at
@@ -370,11 +376,7 @@
         guard let expected, validDigest(expected) else {
           throw Failure("the pinned restore image names no AudioDSP component")
         }
-        guard try installed() == expected else {
-          throw Failure(
-            "this Mac's AudioDSP component is not the pinned restore image's; the lsm2 unit is "
-              + "not hosted")
-        }
+        guard try installed() == expected else { throw Failure.componentMismatch }
         let result = try reader(path, effect, files)
         guard result.componentSHA256 == expected else {
           throw Failure("the hosted lsm2 unit is not the pinned restore image's")

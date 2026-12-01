@@ -694,6 +694,34 @@
         PlainLanguage.checkpointSummary("unknown"), "Other activity (unknown)")
     }
 
+    func testTheSpeakerFillWarningAppearsOnlyWhenTheNeededFillIsMissing() {
+      XCTAssertNil(PlainLanguage.speakerFillWarning(nil))
+      XCTAssertNil(PlainLanguage.speakerFillWarning(.collected))
+      XCTAssertNil(PlainLanguage.speakerFillWarning(.notNeeded))
+      for status in [SpeakerFillStatus.componentMismatch, .readbackFailed] {
+        let warning = PlainLanguage.speakerFillWarning(status)
+        XCTAssertEqual(warning, PlainLanguage.speakerFillMissing)
+        XCTAssertTrue(warning?.contains("speakers will stay muted on Linux") ?? false)
+        XCTAssertTrue(warning?.contains("collect-lsm2-fill") ?? false)
+        XCTAssertTrue(warning?.contains("macOS 27.2 or 27.2.1") ?? false)
+        XCTAssertTrue(warning?.contains(PlainLanguage.speakerFillURL.absoluteString) ?? false)
+      }
+      XCTAssertEqual(
+        PlainLanguage.speakerFillURL.absoluteString,
+        "https://github.com/aurora-silicon/speakerguardd/blob/main/packaging/upgrade/README.md")
+    }
+
+    func testTheReadySpeakerCautionIsConditional() {
+      let caution = PlainLanguage.speakerFillCaution
+      XCTAssertTrue(caution.hasPrefix("If this Mac’s speakers need"))
+      XCTAssertTrue(caution.contains("collect-lsm2-fill"))
+      XCTAssertTrue(caution.contains(PlainLanguage.speakerFillURL.absoluteString))
+      var plan = PlanDisplay(diskTotalBytes: 100, auroraBytes: 40, bindingDigest: "sha256:x")
+      XCTAssertNil(plan.speakerFillNote)
+      plan.speakerFillNote = caution
+      XCTAssertEqual(plan.forBootLoaderUpdate().speakerFillNote, caution)
+    }
+
     func testEveryNextActionHasAMessage() {
       let actions: [InstallerNextAction] = [
         .continueInstallation, .enterRecovery, .attachInstallationMedia,

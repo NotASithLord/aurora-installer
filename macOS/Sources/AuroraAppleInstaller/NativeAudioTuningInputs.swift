@@ -108,6 +108,9 @@
       /// byte for byte the restore image's. Nil when no preset is short or
       /// there is no such readback; short presets then stay muted on Linux.
       var paramFill: Data? = nil
+      /// What became of the fill: collected, not needed (no short preset),
+      /// or left out and why. Nil when it was never attempted.
+      var paramFillStatus: SpeakerFillStatus? = nil
     }
 
     /// This unit (`NativeMachineUnitInputs`) and the restore image build
@@ -506,6 +509,7 @@
       // preset (`NativeLSM2Fill.pinned`); otherwise the fill is left out
       // and the short presets stay muted on Linux.
       var fill: Data?
+      let fillStatus: SpeakerFillStatus
       do {
         var capture = [String: Data]()
         for (name, data) in files { capture[folder(acousticID) + "/" + name] = data }
@@ -513,19 +517,27 @@
         fill = try NativeLSM2Fill.collect(
           capture, aid: folder(acousticID), build: device.build, unit: device.unitID,
           readback: readback)
+        fillStatus = .of(.success(fill))
       } catch is CancellationError {
         throw CancellationError()
       } catch {
+        fillStatus = .of(.failure(error))
+        let reason =
+          fillStatus == .componentMismatch
+          ? "this Mac's AudioDSP component differs from the pinned restore image's"
+          : "the lsm2 parameter readback failed"
         InstallerLog.record(
           .progress,
-          "lsm2 fill not collected: \(error); the short lsm2 presets stay muted on Linux")
+          "lsm2 fill not collected (\(reason)): \(error); the short lsm2 presets stay muted on "
+            + "Linux until the owner runs collect-lsm2-fill on this Mac's macOS")
       }
       return Snapshot(
         acousticID: acousticID, thieleSmall: device.thieleSmall, files: files,
         build: device.build, selection: selected.selection, sourceFileCount: count,
         speakerID: device.speakerID, databaseSource: selected.databaseSource,
         sharedFiles: selected.sharedFiles, loudnessManager: selected.loudnessManager,
-        maskLattice: lattice, board: device.board, unitID: device.unitID, paramFill: fill)
+        maskLattice: lattice, board: device.board, unitID: device.unitID, paramFill: fill,
+        paramFillStatus: fillStatus)
     }
 
     static let speakerServiceClass = "AppleEmbeddedAudioDevice"
@@ -720,9 +732,14 @@
     ) throws -> (package: [String: Data], fallback: [String: Data]) {
       do {
         let snapshot = try source(owner)
-        return (
-          try files(snapshot, prefix: packagePrefix), try files(snapshot, prefix: fallbackPrefix)
+        let result = (
+          package: try files(snapshot, prefix: packagePrefix),
+          fallback: try files(snapshot, prefix: fallbackPrefix)
         )
+        // Only a bundle that is kept tells the owner about its fill; the
+        // helper reports it with the job (`SpeakerFillRecord`).
+        if let status = snapshot?.paramFillStatus { SpeakerFillRecord.process.record(status) }
+        return result
       } catch is CancellationError {
         throw CancellationError()
       } catch let failure as NativeLSM2Lattice.Failure {
