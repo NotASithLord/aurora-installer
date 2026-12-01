@@ -2,12 +2,10 @@ import AuroraAppleInstallerTrustCore
 import AuroraInstallerUXCore
 import Foundation
 
-/// How a Developer mode stub boots, as the Developer setup screen offers it
-/// (Ryan 12-01 23:58).
+/// How a Developer mode stub boots, as the Developer setup screen offers it.
 enum DeveloperBootMode: String, CaseIterable, Identifiable, Sendable {
-  /// Aura Stage 1 only: it waits in the Aura proxy for a host.
-  case proxyOnly
-  /// Aura Stage 1 and Stage 2: the host chainloads its own build.
+  /// Aura Stage 1 and Stage 2: drops into the Aura proxy or chainloads your
+  /// own build from the host.
   case chainload
   /// A regular distribution install, plus aura's `aura-proxy` marker so the
   /// developer can drop into the proxy at any boot.
@@ -17,7 +15,6 @@ enum DeveloperBootMode: String, CaseIterable, Identifiable, Sendable {
 
   var title: String {
     switch self {
-    case .proxyOnly: "Proxy only (Stage 1)"
     case .chainload: "Chainload (+ Stage 2)"
     case .install: "Install"
     }
@@ -25,8 +22,8 @@ enum DeveloperBootMode: String, CaseIterable, Identifiable, Sendable {
 
   var help: String {
     switch self {
-    case .proxyOnly: "Stage 1 only. Boots into the Aura proxy and waits for a host."
-    case .chainload: "Stage 1 + Stage 2. Chainloads your own build from the host."
+    case .chainload:
+      "Stage 1 + Stage 2. Drops into the Aura proxy or chainloads your own build from the host."
     case .install:
       "A regular install, plus the aura-proxy marker so you can drop into the proxy any time."
     }
@@ -35,7 +32,6 @@ enum DeveloperBootMode: String, CaseIterable, Identifiable, Sendable {
   /// The engine's `DeveloperInstallMode` value for this boot mode.
   var installMode: DeveloperInstallMode {
     switch self {
-    case .proxyOnly: .proxyOnly
     case .chainload: .chainload
     case .install: .installWithProxyMarker
     }
@@ -49,7 +45,6 @@ enum DeveloperBootMode: String, CaseIterable, Identifiable, Sendable {
 
   func primaryAction(allowsDistributionPicker: Bool) -> String {
     switch self {
-    case .proxyOnly: "Set Up Proxy Stub"
     case .chainload: "Set Up Chainload Stub"
     case .install: allowsDistributionPicker ? "Choose a Distribution" : "Continue to Omarchy"
     }
@@ -58,7 +53,6 @@ enum DeveloperBootMode: String, CaseIterable, Identifiable, Sendable {
   /// The real `aurora-installer` arguments parsed by `DeveloperMode`.
   var commandLineFlags: String {
     switch self {
-    case .proxyOnly: "--proxy"
     case .chainload: "--chainload"
     case .install: "--proxy-marker"
     }
@@ -71,7 +65,7 @@ enum DeveloperBootMode: String, CaseIterable, Identifiable, Sendable {
   /// The step bar for this task.
   var stepBar: [StepBarItem] {
     switch self {
-    case .proxyOnly, .chainload:
+    case .chainload:
       [
         StepBarItem(title: PlainLanguage.developerStepSetUp, steps: [.choose]),
         StepBarItem(title: PlainLanguage.developerStepInstall, steps: [.review, .install]),
@@ -116,6 +110,9 @@ struct DeveloperSetupRequest: Equatable, Sendable {
   var mode: DeveloperBootMode
   var stubName: String
   var stubSize: String
+  /// Optional path to a custom Aura Stage 1 binary (`.macho` or `.bin`), or
+  /// empty to use the release's bundled Stage 1.
+  var customStage1Path: String = ""
 
   /// The version or build the engine is asked for, or nil for the default.
   var requestedStub: String? {
@@ -126,11 +123,20 @@ struct DeveloperSetupRequest: Equatable, Sendable {
     return stub.isDefault ? nil : stub.request
   }
 
+  /// Trimmed custom Aura Stage 1 path, or nil for the bundled Stage 1.
+  var requestedStage1Path: String? {
+    let trimmed = customStage1Path.trimmingCharacters(in: .whitespacesAndNewlines)
+    return trimmed.isEmpty ? nil : trimmed
+  }
+
   /// "aurora-installer …": the real command line that asks for the same setup.
   var commandLine: String {
     var parts = [String]()
     if let requestedStub { parts.append("--stub-version \(requestedStub)") }
     parts.append(mode.commandLineFlags)
+    if let stage1 = requestedStage1Path {
+      parts.append("--stage1 \"\(stage1)\"")
+    }
     if let cleaned = DeveloperStubLayout.sanitizedStubName(stubName),
       cleaned != DeveloperStubLayout.defaultStubName
     {
@@ -327,5 +333,6 @@ struct LiveDeveloperSetup: DeveloperSetupBackend {
     DeveloperMode.shared.stubName =
       DeveloperStubLayout.sanitizedStubName(request.stubName)
       ?? DeveloperStubLayout.defaultStubName
+    DeveloperMode.shared.customStage1Path = request.requestedStage1Path
   }
 }
