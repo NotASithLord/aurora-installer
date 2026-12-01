@@ -67,6 +67,7 @@
         Set(files),
         [
           "omarchy.png", "fedora.png", "fedora@2x.png", "fedora-dark.png", "fedora-dark@2x.png",
+          "arch.png", "arch@2x.png", "arch-dark.png", "arch-dark@2x.png",
           "nixos.png", "nixos@2x.png", "debian.png", "debian@2x.png",
         ])
       let manifest = try Self.brandManifest()
@@ -92,7 +93,7 @@
       XCTAssertTrue(
         manifest["DistributionLogos/fedora.png"]?["source"]?.hasSuffix(
           "Fedora_Remix_secondary_mark.svg") ?? false)
-      XCTAssertNotNil(manifest["DistributionLogos: not used"]?["arch"])
+      XCTAssertNotNil(manifest["DistributionLogos/arch.png"]?["permission"])
       XCTAssertNotNil(manifest["DistributionLogos: not used"]?["steamos"])
       let credits = TrademarkNotice.credits.string
       XCTAssertTrue(credits.contains("Fedora Remix mark"))

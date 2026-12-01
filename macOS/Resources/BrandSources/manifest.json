@@ -112,8 +112,51 @@
     "transformation": "Rendered by work/aurora-installer/INSTALLER-UI-notes/logos/scripts/render.sh (rsvg-convert 2.62.3, ImageMagick 7): rsvg-convert of the swirl-only open use logo, trimmed and fitted into 128x128 with transparent margins; proportions and colours kept.",
     "sha256": "a478b8da02d841b7ae19aa46abbe3895dd30b07c6ec6d6643db55a34bb3a044a"
   },
+  "DistributionLogos/arch.png": {
+    "source": "https://gitlab.archlinux.org/archlinux/packaging/packages/filesystem/-/raw/main/archlinux-logo.svg",
+    "source_sha256": "3ffe8ea4e98db43a3ec4dcca55fd4009cd8b8d220f0996aef7a5b427fdf65234",
+    "attribution": "Arch Linux / Arch Linux ARM logo (official #1793d1 crystal mark used by archlinuxarm.org)",
+    "license": "pending written permission, docs/outreach/20261202-arch-logo-permission.md",
+    "permission": "pending written permission, docs/outreach/20261202-arch-logo-permission.md",
+    "license_basis": "https://terms.archlinux.org/docs/trademark-policy/ (pending written permission recorded in docs/outreach/20261202-arch-logo-permission.md)",
+    "condition": "HOLD: do not merge until written permission is recorded. Chooser chip only to identify the Arch Linux ARM base, unmodified colours/proportions, beside the not-endorsed notice; never part of Aurora product branding.",
+    "transformation": "Rendered with rsvg-convert (1024x1024) and ImageMagick 7: trimmed, fitted into 64x64 with transparent margins; colours and proportions unchanged.",
+    "sha256": "7d29a13ec01fa07105ec4a7c95d4698c21f4e5069523265d743b713da3acb2d9"
+  },
+  "DistributionLogos/arch@2x.png": {
+    "source": "https://gitlab.archlinux.org/archlinux/packaging/packages/filesystem/-/raw/main/archlinux-logo.svg",
+    "source_sha256": "3ffe8ea4e98db43a3ec4dcca55fd4009cd8b8d220f0996aef7a5b427fdf65234",
+    "attribution": "Arch Linux / Arch Linux ARM logo (official #1793d1 crystal mark used by archlinuxarm.org)",
+    "license": "pending written permission, docs/outreach/20261202-arch-logo-permission.md",
+    "permission": "pending written permission, docs/outreach/20261202-arch-logo-permission.md",
+    "license_basis": "https://terms.archlinux.org/docs/trademark-policy/ (pending written permission recorded in docs/outreach/20261202-arch-logo-permission.md)",
+    "condition": "HOLD: do not merge until written permission is recorded. Chooser chip only to identify the Arch Linux ARM base, unmodified colours/proportions, beside the not-endorsed notice; never part of Aurora product branding.",
+    "transformation": "Rendered with rsvg-convert (1024x1024) and ImageMagick 7: trimmed, fitted into 128x128 with transparent margins; colours and proportions unchanged.",
+    "sha256": "7879e513bc7f0c576ee4070c6de89be1de4f2ed62011300eac77f552f1feb34b"
+  },
+  "DistributionLogos/arch-dark.png": {
+    "source": "https://gitlab.archlinux.org/archlinux/packaging/packages/filesystem/-/raw/main/archlinux-logo.svg",
+    "source_sha256": "3ffe8ea4e98db43a3ec4dcca55fd4009cd8b8d220f0996aef7a5b427fdf65234",
+    "attribution": "Arch Linux / Arch Linux ARM logo (official #1793d1 crystal mark used by archlinuxarm.org; Arch dark-background logo keeps the same #1793d1 crystal mark)",
+    "license": "pending written permission, docs/outreach/20261202-arch-logo-permission.md",
+    "permission": "pending written permission, docs/outreach/20261202-arch-logo-permission.md",
+    "license_basis": "https://terms.archlinux.org/docs/trademark-policy/ (pending written permission recorded in docs/outreach/20261202-arch-logo-permission.md)",
+    "condition": "HOLD: do not merge until written permission is recorded. Chooser chip only (dark appearance) to identify the Arch Linux ARM base, unmodified colours/proportions, beside the not-endorsed notice; never part of Aurora product branding.",
+    "transformation": "Rendered with rsvg-convert (1024x1024) and ImageMagick 7: trimmed, fitted into 64x64 with transparent margins; colours and proportions unchanged.",
+    "sha256": "7d29a13ec01fa07105ec4a7c95d4698c21f4e5069523265d743b713da3acb2d9"
+  },
+  "DistributionLogos/arch-dark@2x.png": {
+    "source": "https://gitlab.archlinux.org/archlinux/packaging/packages/filesystem/-/raw/main/archlinux-logo.svg",
+    "source_sha256": "3ffe8ea4e98db43a3ec4dcca55fd4009cd8b8d220f0996aef7a5b427fdf65234",
+    "attribution": "Arch Linux / Arch Linux ARM logo (official #1793d1 crystal mark used by archlinuxarm.org; Arch dark-background logo keeps the same #1793d1 crystal mark)",
+    "license": "pending written permission, docs/outreach/20261202-arch-logo-permission.md",
+    "permission": "pending written permission, docs/outreach/20261202-arch-logo-permission.md",
+    "license_basis": "https://terms.archlinux.org/docs/trademark-policy/ (pending written permission recorded in docs/outreach/20261202-arch-logo-permission.md)",
+    "condition": "HOLD: do not merge until written permission is recorded. Chooser chip only (dark appearance @2x) to identify the Arch Linux ARM base, unmodified colours/proportions, beside the not-endorsed notice; never part of Aurora product branding.",
+    "transformation": "Rendered with rsvg-convert (1024x1024) and ImageMagick 7: trimmed, fitted into 128x128 with transparent margins; colours and proportions unchanged.",
+    "sha256": "7879e513bc7f0c576ee4070c6de89be1de4f2ed62011300eac77f552f1feb34b"
+  },
   "DistributionLogos: not used": {
-    "arch": "No logo for Arch Linux ARM / Aurora Alarm: https://terms.archlinux.org/docs/trademark-policy/ needs the Arch Linux Project Lead's explicit permission for a substantially modified product or use beside other marks; none is recorded. Monogram.",
     "steamos": "No Valve or SteamOS marks until Valve allows them; text only (Ryan, 2026-12-01)."
   }
 }

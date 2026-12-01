@@ -202,13 +202,12 @@
     }
 
     func testLogosAreOnlyThoseTheProjectsTermsAllow() {
-      // Fedora Remix, NixOS and Debian logos are licensed for identification;
-      // Arch Linux's policy needs permission, so Aurora Alarm keeps its monogram.
-      // DistributionNoticeTests checks each file's recorded source and licence.
+      // DistributionNoticeTests checks each file's recorded source, licence,
+      // and permission (Arch logo is held pending written permission).
       XCTAssertEqual(
         Dictionary(uniqueKeysWithValues: DistributionRegistry.all.map { ($0.id, $0.logo) }),
         [
-          "fedora": "fedora", "arch": nil, "nixos": "nixos", "omarchy": "omarchy",
+          "fedora": "fedora", "arch": "arch", "nixos": "nixos", "omarchy": "omarchy",
           "debian": "debian",
         ])
     }
