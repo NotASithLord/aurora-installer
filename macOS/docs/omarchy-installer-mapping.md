@@ -1,6 +1,6 @@
 # Upstream Omarchy Installer -> macOS / Apple Silicon Mapping
 
-This document maps upstream Omarchy (`omacom/omarchy @885482ad`, `omacom/omarchy-iso @7483a22d`, both MIT) into the unified native SwiftUI installer (`AuroraAppleInstallerApp`), shared by both the **Omarchy Mac Installer** flavour (`AURORA_FLAVOUR=omarchy`) and the **Aurora Installer** flavour (`AURORA_FLAVOUR=aurora`).
+This document maps upstream Omarchy (`omacom/omarchy @885482ad`, `omacom/omarchy-iso @7483a22d`, both MIT) into the unified native SwiftUI installer (`AuroraAppleInstallerApp`), shared by the main **Aurora Installer** (default build: Omarchy featured first alongside Fedora Remix, Arch Linux ARM, NixOS, and Debian) and its **Omarchy Mac Installer** flavour (`AURORA_FLAVOUR=omarchy`, Omarchy-only).
 
 ## Step Mapping
 

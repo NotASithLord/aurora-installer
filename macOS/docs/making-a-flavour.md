@@ -1,6 +1,6 @@
 # Making a flavour
 
-A flavour is one front end of the installer: the same app, engine, flow and components, with its own name, colours, type, artwork and a little configuration. Aurora Installer and Omarchy Mac Installer are the two flavours today.
+A flavour is one front end of the installer: the same app, engine, flow and components, with its own name, colours, type, artwork and a little configuration. **Aurora Installer** (the main product: Omarchy featured first alongside Fedora Remix, Arch Linux ARM, NixOS, and Debian) is the default build; **Omarchy Mac Installer** is an Omarchy-only flavour built from the same codebase.
 
 A flavour never forks a screen or the engine. If a flavour seems to need a different screen, change the shared screen so both can use it, or add a seam to `FlavourArtwork`.
 
