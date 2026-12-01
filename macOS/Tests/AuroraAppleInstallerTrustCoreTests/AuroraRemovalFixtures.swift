@@ -190,7 +190,7 @@
     }
 
     static let steamOSInstall = Install(
-      name: "SteamOS (unofficial, Aurora)", stub: id(33), esp: id(34), linux: (35...42).map(id),
+      name: "Aurora SteamOS", stub: id(33), esp: id(34), linux: (35...42).map(id),
       group: id(630))
 
     /// SteamOS after its first boot replaced Root with its own A/B partitions:
@@ -203,7 +203,7 @@
       let rows: [Row] =
         [
           .part(steamOSInstall.stub, "Apple_APFS", 2_499_805_184),
-          .part(steamOSInstall.esp, "EFI", 524_288_000, name: "EFI - STEAM"),
+          .part(steamOSInstall.esp, "EFI", 524_288_000, name: "EFI - AUROR"),
         ] + zip(steamOSInstall.linux, sizes).map { Row.part($0, "Linux Filesystem", $1) }
         + extra.map { Row.part($0, "Linux Filesystem", 1_073_741_824) }
       return snapshot(macOSSize: 400_000_000_000, rows, installs: [steamOSInstall])
