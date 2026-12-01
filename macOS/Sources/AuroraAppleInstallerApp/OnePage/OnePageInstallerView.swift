@@ -1441,7 +1441,8 @@ struct InstallPanel: View {
                 )
                 .foregroundStyle(
                   index <= progress.stepIndex
-                    ? InstallerTheme.text : InstallerTheme.secondaryText)
+                    ? InstallerTheme.text : InstallerTheme.secondaryText
+                )
                 .lineLimit(1)
                 .truncationMode(.tail)
             }
