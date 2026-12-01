@@ -363,7 +363,7 @@
         let disk = FakeRemovalDisk(snapshot)
         XCTAssertThrowsError(try AuroraRemovalPlan(disks: disk, collect: collect)) { error in
           XCTAssertTrue(
-            (error as? RemovalFailure)?.message.contains("It looks like another macOS installation")
+            (error as? RemovalFailure)?.message.contains("It looks like another macOS,")
               == true)
         }
         XCTAssertTrue(disk.operations.isEmpty)
