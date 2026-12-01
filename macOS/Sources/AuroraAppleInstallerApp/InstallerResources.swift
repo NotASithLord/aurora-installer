@@ -12,8 +12,19 @@ enum InstallerResources {
 
   /// `name.png` in the bundle's resources, or in `subdirectory` of them.
   static func png(_ name: String, in subdirectory: String? = nil) -> URL? {
+    resource(name, extension: "png", in: subdirectory)
+  }
+
+  /// `name.json` in the bundle's resources, or in `subdirectory` of them.
+  static func json(_ name: String, in subdirectory: String? = nil) -> URL? {
+    resource(name, extension: "json", in: subdirectory)
+  }
+
+  private static func resource(
+    _ name: String, extension ext: String, in subdirectory: String? = nil
+  ) -> URL? {
     if let url = Bundle.main.url(
-      forResource: name, withExtension: "png", subdirectory: subdirectory)
+      forResource: name, withExtension: ext, subdirectory: subdirectory)
     {
       return url
     }
@@ -21,7 +32,7 @@ enum InstallerResources {
       for directory in debugDirectories {
         var url = directory
         if let subdirectory { url = url.appendingPathComponent(subdirectory) }
-        url = url.appendingPathComponent(name + ".png")
+        url = url.appendingPathComponent(name + "." + ext)
         if FileManager.default.fileExists(atPath: url.path) { return url }
       }
     #endif

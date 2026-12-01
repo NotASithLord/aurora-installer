@@ -346,6 +346,9 @@ for asset in "$package_directory"/Resources/*.png; do
 done
 /usr/bin/ditto "$package_directory/Resources/BrandSources" "$resources/BrandSources"
 /usr/bin/ditto "$package_directory/Resources/DistributionLogos" "$resources/DistributionLogos"
+if [[ -d "$package_directory/Resources/OmarchyI18n" ]]; then
+  /usr/bin/ditto "$package_directory/Resources/OmarchyI18n" "$resources/OmarchyI18n"
+fi
 if [[ -n $flavour_resources ]]; then
   # OmarchyResources.subdirectory: Contents/Resources/Flavours/<Name>/.
   /usr/bin/ditto "$flavour_resources" "$resources/Flavours/$(basename "$flavour_resources")"
