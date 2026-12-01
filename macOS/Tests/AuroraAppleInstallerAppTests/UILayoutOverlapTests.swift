@@ -102,9 +102,11 @@
               desc = String(describing: type(of: view))
             }
             if !insideScroll {
+              let ctx =
+                "\(label) [\(flavour.id.rawValue) \(dark ? "dark" : "light") \(Int(size.width))x\(Int(size.height))]"
               XCTAssertTrue(
                 windowBounds.contains(rect),
-                "\(label) [\(flavour.id.rawValue) \(dark ? "dark" : "light") \(Int(size.width))x\(Int(size.height))]: \(desc) frame \(rect) outside window \(windowBounds)")
+                "\(ctx): \(desc) frame \(rect) outside window \(windowBounds)")
             }
             leafFrames.append((desc, rect))
           }
@@ -115,9 +117,10 @@
 
       walk(host, insideScroll: false)
 
+      let ctx =
+        "\(label) [\(flavour.id.rawValue) \(dark ? "dark" : "light") \(Int(size.width))x\(Int(size.height))]"
       for overflow in scrollOverflows {
-        XCTFail(
-          "\(label) [\(flavour.id.rawValue) \(dark ? "dark" : "light") \(Int(size.width))x\(Int(size.height))]: \(overflow)")
+        XCTFail("\(ctx): \(overflow)")
       }
 
       // Check pairwise overlap of visible leaf controls/texts.
@@ -128,7 +131,7 @@
           let inter = a.1.intersection(b.1)
           if !inter.isNull, inter.width > 2, inter.height > 2 {
             XCTFail(
-              "\(label) [\(flavour.id.rawValue) \(dark ? "dark" : "light") \(Int(size.width))x\(Int(size.height))]: overlap between \(a.0) \(a.1) and \(b.0) \(b.1) (inter=\(inter))")
+              "\(ctx): overlap between \(a.0) \(a.1) and \(b.0) \(b.1) (inter=\(inter))")
           }
         }
       }

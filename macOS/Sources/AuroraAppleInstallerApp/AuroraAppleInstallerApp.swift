@@ -453,7 +453,10 @@ struct AuroraAppleInstallerApp: App {
         }
       #endif
       CommandMenu("Installation") {
-        Button(InstallerFlavour.current.allowsDistributionPicker ? "Choose a System" : "Back to Welcome") {
+        Button(
+          InstallerFlavour.current.allowsDistributionPicker
+            ? "Choose a System" : "Back to Welcome"
+        ) {
           liveSession?.cancelPrefetchOnQuit()
           liveSession = nil
           developerChoosesDistribution = false

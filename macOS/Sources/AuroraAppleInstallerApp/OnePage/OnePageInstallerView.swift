@@ -934,7 +934,8 @@ struct OnePageInstallerView: View {
   private func planAction(_ plan: PlanDisplay) -> String {
     if plan.updatesBootLoader { return PlainLanguage.bootLoaderUpdateAction }
     if plan.preservesStage1 { return "Reset Linux" }
-    return Self.usesSpaceScreen(plan) ? OmarchyStrings.current.installYes : PlainLanguage.planInstall
+    return Self.usesSpaceScreen(plan)
+      ? OmarchyStrings.current.installYes : PlainLanguage.planInstall
   }
 
   private func acknowledgement(_ acknowledged: Bool, plan: PlanDisplay) -> some View {
@@ -1439,7 +1440,8 @@ struct InstallPanel: View {
                   InstallerTheme.detail.weight(index == progress.stepIndex ? .semibold : .regular)
                 )
                 .foregroundStyle(
-                  index <= progress.stepIndex ? InstallerTheme.text : InstallerTheme.secondaryText)
+                  index <= progress.stepIndex
+                    ? InstallerTheme.text : InstallerTheme.secondaryText)
                 .lineLimit(1)
                 .truncationMode(.tail)
             }

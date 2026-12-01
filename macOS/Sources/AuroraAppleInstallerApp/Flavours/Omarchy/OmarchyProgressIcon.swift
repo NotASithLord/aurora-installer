@@ -324,7 +324,8 @@ struct OmarchyInstallingView: View {
           .truncationMode(.tail)
 
         TimelineView(.periodic(from: progress.startedAt, by: 8)) { context in
-          let elapsed = settled ? 0 : max(0, Int(context.date.timeIntervalSince(progress.startedAt)))
+          let elapsed =
+            settled ? 0 : max(0, Int(context.date.timeIntervalSince(progress.startedAt)))
           Text(strings.tipLine(at: elapsed))
             .font(InstallerTheme.detail)
             .foregroundStyle(flavour.palette.tertiaryText.color)
