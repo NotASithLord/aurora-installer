@@ -38,7 +38,7 @@
         request(options[1], mode: .chainload).commandLine, "--stub-version 27.2 --chainload")
       XCTAssertEqual(
         request(.custom, custom: "26.6", mode: .install).commandLine,
-        "--stub-version 26.6 --install --proxy-marker")
+        "--stub-version 26.6 --proxy-marker")
     }
 
     func testOnlyInstallGoesOnToTheChooserAndHasASpaceStep() {
@@ -49,10 +49,10 @@
       }
     }
 
-    func testTheLiveInstallerOffersOnlyWhatTheBackendDoesToday() {
+    func testTheLiveInstallerSupportsAllThreeDeveloperModesAndStubLayout() {
       let live = LiveDeveloperSetup()
-      XCTAssertEqual(DeveloperBootMode.allCases.filter { live.supports($0) }, [.install])
-      XCTAssertFalse(live.setsStubLayout)
+      XCTAssertEqual(DeveloperBootMode.allCases.filter { live.supports($0) }.count, 3)
+      XCTAssertTrue(live.setsStubLayout)
       let simulated = SimulatedDeveloperSetup()
       XCTAssertEqual(DeveloperBootMode.allCases.filter { simulated.supports($0) }.count, 3)
     }
@@ -81,8 +81,9 @@
       let options = live.stubOptions
       let fallback = await live.check(request(options[0]))
       XCTAssertEqual(fallback, DeveloperStubCheck(refusal: nil, caution: nil, needsConfirm: false))
-      let custom = await live.check(request(.custom, custom: "26.0"))
-      XCTAssertEqual(custom, DeveloperStubCheck(refusal: nil, caution: nil, needsConfirm: true))
+      let edge = await live.check(request(.custom, custom: "27.2"))
+      XCTAssertNil(edge.refusal)
+      XCTAssertTrue(edge.needsConfirm)
     }
 
     func testTheQualifiedDefaultRunsWithoutTheTick() async {

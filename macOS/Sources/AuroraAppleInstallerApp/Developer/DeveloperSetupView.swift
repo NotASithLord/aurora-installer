@@ -79,7 +79,7 @@ struct DeveloperSetupView: View {
           .font(InstallerTheme.caption)
           .foregroundStyle(flavour.palette.secondaryText.color)
       }
-      Button(request.mode.primaryAction) {
+      Button(request.mode.primaryAction(allowsDistributionPicker: flavour.allowsDistributionPicker)) {
         backend.apply(request)
         onContinue(request)
       }

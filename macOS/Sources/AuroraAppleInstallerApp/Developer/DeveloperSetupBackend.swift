@@ -32,25 +32,40 @@ enum DeveloperBootMode: String, CaseIterable, Identifiable, Sendable {
     }
   }
 
-  /// The page's primary action.
-  var primaryAction: String {
+  /// The engine's `DeveloperInstallMode` value for this boot mode.
+  var installMode: DeveloperInstallMode {
     switch self {
-    case .proxyOnly: "Set Up Proxy Stub"
-    case .chainload: "Set Up Chainload Stub"
-    case .install: "Choose a Distribution"
+    case .proxyOnly: .proxyOnly
+    case .chainload: .chainload
+    case .install: .installWithProxyMarker
     }
   }
 
-  /// The `aurora-installer` arguments that ask for the same setup.
+  /// The page's primary action. Single-target flavours (Omarchy) never offer
+  /// "Choose a Distribution".
+  var primaryAction: String {
+    primaryAction(allowsDistributionPicker: true)
+  }
+
+  func primaryAction(allowsDistributionPicker: Bool) -> String {
+    switch self {
+    case .proxyOnly: "Set Up Proxy Stub"
+    case .chainload: "Set Up Chainload Stub"
+    case .install: allowsDistributionPicker ? "Choose a Distribution" : "Continue to Omarchy"
+    }
+  }
+
+  /// The real `aurora-installer` arguments parsed by `DeveloperMode`.
   var commandLineFlags: String {
     switch self {
     case .proxyOnly: "--proxy"
     case .chainload: "--chainload"
-    case .install: "--install --proxy-marker"
+    case .install: "--proxy-marker"
     }
   }
 
-  /// Whether the task goes on to the distribution chooser.
+  /// Whether the task goes on to the distribution chooser (when the flavour
+  /// permits one).
   var choosesDistribution: Bool { self == .install }
 
   /// The step bar for this task.
@@ -71,14 +86,6 @@ enum DeveloperBootMode: String, CaseIterable, Identifiable, Sendable {
       ]
     }
   }
-}
-
-/// aura's own name for the marker: an `aura-proxy` file at the root of the
-/// ESP Aura Stage 1 boots from (or `aura-proxy` in the boot arguments) makes
-/// Stage 1 wait up to 15 s for a host (aura docs/boot-options.md). The
-/// installer does not write it yet.
-enum AuraProxyMarker {
-  static let fileName = "aura-proxy"
 }
 
 /// One row of the stub selector: a channel's qualified default, or Custom.
@@ -119,11 +126,16 @@ struct DeveloperSetupRequest: Equatable, Sendable {
     return stub.isDefault ? nil : stub.request
   }
 
-  /// "aurora-installer …": the command line that asks for the same.
+  /// "aurora-installer …": the real command line that asks for the same setup.
   var commandLine: String {
     var parts = [String]()
     if let requestedStub { parts.append("--stub-version \(requestedStub)") }
     parts.append(mode.commandLineFlags)
+    if let cleaned = DeveloperStubLayout.sanitizedStubName(stubName),
+      cleaned != DeveloperStubLayout.defaultStubName
+    {
+      parts.append("--stub-name \"\(cleaned)\"")
+    }
     return parts.joined(separator: " ")
   }
 
@@ -202,10 +214,7 @@ struct DeveloperStubGate: Equatable, Sendable {
   }
 }
 
-/// The seam between the Developer setup screen and the stub backend
-/// (INSTALLER-ALPHA27 owns the backend: `DeveloperMode`, `NativeStubOverride`
-/// and the stub policy). The screen only reads what a backend can do and
-/// hands it the request; it never touches stub, policy, disk or boot logic.
+/// The seam between the Developer setup screen and the stub backend.
 @MainActor
 protocol DeveloperSetupBackend {
   /// The selector's rows: this Mac's qualified default per channel, then
@@ -253,34 +262,70 @@ struct SimulatedDeveloperSetup: DeveloperSetupBackend {
   func apply(_ request: DeveloperSetupRequest) {}
 }
 
-/// The live app: only what the backend does today, the macOS stub override
-/// (`DeveloperMode.stubOverride`, the same request `--stub-version` makes)
-/// before a regular install. Proxy-only and chainload stubs, the stub's name
-/// and size and the `aura-proxy` marker wait for the backend.
+/// The live app backend, wired directly onto `NativeStubOverride` (#278/#285)
+/// and `DeveloperMode` (Follow-up C: Proxy only / Chainload / Install +
+/// `aura-proxy` marker + `"Aurora Developer"` stub name).
 struct LiveDeveloperSetup: DeveloperSetupBackend {
   var stubOptions: [DeveloperStubOption] {
-    // Per-channel qualified defaults need the backend's channel list; today
-    // the default is the policy's pick for this Mac.
-    [
-      DeveloperStubOption(request: PlainLanguage.developerStubDefault, note: "", isDefault: true),
-      .custom,
+    var rows = [
+      DeveloperStubOption(
+        request: PlainLanguage.developerStubDefault,
+        note: PlainLanguage.developerStubQualifiedNote,
+        isDefault: true)
     ]
+    let candidates = NativeStubOverride.candidatesForThisMac()
+    if let edge = candidates.last(where: { $0.version == "27.2" }) {
+      rows.append(DeveloperStubOption(request: edge.version, note: "Edge", isDefault: false))
+    }
+    rows.append(.custom)
+    return rows
   }
-  func supports(_ mode: DeveloperBootMode) -> Bool { mode == .install }
-  var setsStubLayout: Bool { false }
-  /// No refusal or caution yet: every pick but the default needs the tick.
-  ///
-  /// After INSTALLER-ALPHA27's #285 lands, this maps
-  /// `NativeStubOverride.check(_:deviceIdentifier:metadata:)`, which returns
-  /// `StubCheck { choice, refusal, caution, needsConfirm }`, one to one.
+
+  func supports(_ mode: DeveloperBootMode) -> Bool { true }
+  var setsStubLayout: Bool { true }
+
+  /// Resolves `request` against the sealed policy first and then Apple's live
+  /// Software Update catalog (`NativeStubOverride.customChoice`), matching
+  /// `#285`'s warn-before-block contract.
   func check(_ request: DeveloperSetupRequest) async -> DeveloperStubCheck {
-    .provisional(for: request)
+    guard let requested = request.requestedStub else {
+      return DeveloperStubCheck(refusal: nil, caution: nil, needsConfirm: false)
+    }
+    guard let identity = try? AppleSiliconHostInspector().inspectIdentity() else {
+      return .provisional(for: request)
+    }
+    let device = identity.deviceIdentifier
+    let choice: StubOverrideChoice
+    do {
+      choice = try NativeStubOverride.resolve(requested, deviceIdentifier: device)
+    } catch NativeStubOverrideError.unknown {
+      do {
+        choice = try await NativeStubOverride.customChoice(requested, deviceIdentifier: device)
+      } catch {
+        return DeveloperStubCheck(
+          refusal: (error as? LocalizedError)?.errorDescription ?? "\(error)",
+          caution: nil, needsConfirm: false)
+      }
+    } catch {
+      return DeveloperStubCheck(
+        refusal: (error as? NativeStubOverrideError)?.message ?? "\(error)",
+        caution: nil, needsConfirm: false)
+    }
+    let qualified = NativeStubOverride.isListedForThisBoard(choice, deviceIdentifier: device)
+    let caution =
+      qualified
+      ? nil
+      : "\(choice.title) is not qualified for this Mac; floors may be unchecked."
+    return DeveloperStubCheck(refusal: nil, caution: caution, needsConfirm: true)
   }
+
   func apply(_ request: DeveloperSetupRequest) {
     DeveloperMode.shared.stubOverride = request.requestedStub.map {
-      // A version or a build: the engine resolves either, as for
-      // `--stub-version`.
       StubOverrideChoice(version: $0, build: "")
     }
+    DeveloperMode.shared.installMode = request.mode.installMode
+    DeveloperMode.shared.stubName =
+      DeveloperStubLayout.sanitizedStubName(request.stubName)
+      ?? DeveloperStubLayout.defaultStubName
   }
 }
