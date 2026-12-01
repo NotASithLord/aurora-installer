@@ -1196,11 +1196,12 @@ final class LiveInstallerEnvironment: InstallerEnvironment, @unchecked Sendable 
 
     let workspace = try installerWorkspace()
     let lane = lock.withLock { selectedLane }
+    let keyboard = await MainActor.run { currentKeyboardLayout() }
     let pendingStore = try Self.pendingJobStore()
     let jobContext = InstallerJobExecutionContext(
       bindingDigest: prepared.review.identity.bindingDigest, selection: selection,
       store: pendingStore,
-      installConf: try InstallConf(encrypt: encryptLinuxDisk, lane: lane),
+      installConf: try InstallConf(encrypt: encryptLinuxDisk, lane: lane, keyboard: keyboard),
       preparation: preparation)
     let coordinator = InstallerExecutionCoordinator()
     let progress: InstallerExecutionProgress
