@@ -89,6 +89,39 @@
         [root.offset + piece - stub.offset])
     }
 
+    func testPartitionsTheESPRecordsInRootsPlaceBelongToTheInstallation() throws {
+      let disk = try fixture(AuroraDistribution.steamos.title)
+      let stub = try XCTUnwrap(disk.snapshot.partitions.first { $0.identifier == "disk0s4" })
+      let esp = try XCTUnwrap(disk.snapshot.partitions.first { $0.identifier == "disk0s5" })
+      let root = try XCTUnwrap(disk.snapshot.partitions.first { $0.identifier == "disk0s7" })
+      let piece: UInt64 = 4 << 30
+      var snapshot = disk.snapshot
+      snapshot.partitions.removeAll { $0.identifier == "disk0s7" }
+      let pieces = (0..<3).map { number in
+        RemovalPartition(
+          identifier: "disk0s1\(number)", uuid: UUID().uuidString, type: "Linux Filesystem",
+          offset: root.offset + UInt64(number) * piece, size: piece, name: "")
+      }
+      snapshot.partitions = (snapshot.partitions + pieces).sorted { $0.offset < $1.offset }
+      func lengths(recording recorded: [RemovalPartition]) throws -> [UInt64] {
+        let record: [String: Any] = [
+          "schema": 1, "root": root.uuid, "partitions": recorded.map(\.uuid),
+        ]
+        let json = try JSONSerialization.data(withJSONObject: record)
+        var split = NativeCollectedDisk(snapshot: snapshot, containers: disk.containers)
+        split.replacedRoots[esp.uuid.uppercased()] = try XCTUnwrap(RemovalReplacedRoot(json: json))
+        return try NativeKnownInstallations.recognize(split).map(\.lengthBytes)
+      }
+      // The third partition, like HP on the reporting Mac, isn't recorded.
+      XCTAssertEqual(
+        try lengths(recording: [pieces[1], pieces[0]]), [root.offset + 2 * piece - stub.offset])
+      // A record that skips a partition, or doesn't start right after Boot,
+      // adopts nothing: the installation ends at what took Root's place.
+      for recorded in [[pieces[0], pieces[2]], [pieces[1], pieces[2]]] {
+        XCTAssertEqual(try lengths(recording: recorded), [root.offset + piece - stub.offset])
+      }
+    }
+
     func testNormalMacOSUnrelatedLinuxAndIncompleteLayoutsDoNotMatch() throws {
       for disk in [
         try fixture("Macintosh HD"), try fixture("Fedora Aurora Remix", stub: false),

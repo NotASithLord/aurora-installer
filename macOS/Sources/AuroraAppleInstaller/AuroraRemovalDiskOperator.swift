@@ -187,6 +187,28 @@
           stubBootObject: stub.1, replacedRoot: esp.3))
     }
 
+    /// The Root-replacement record on each EFI partition that directly follows
+    /// an APFS container, by uppercase UUID. A partition that can't be read or
+    /// has no valid record is left out: its installation then ends at Root.
+    /// Reading the raw device needs root.
+    func replacedRoots(in snapshot: RemovalSnapshot) -> [String: RemovalReplacedRoot] {
+      let parts = snapshot.partitions.sorted { $0.offset < $1.offset }
+      var result = [String: RemovalReplacedRoot]()
+      for (container, esp) in zip(parts, parts.dropFirst()) {
+        guard container.type == "Apple_APFS", esp.type == "EFI" else { continue }
+        let record = try? withEFIPartition(esp.identifier, uuid: esp.uuid) { info in
+          try string(info, "ParentWholeDisk") == snapshot.disk
+            && info["Content"] as? String == "EFI"
+        } read: { tree in
+          try tree.read(["aurora", "replaced-root.json"], limit: 64 << 10)
+        }
+        if let record, let parsed = RemovalReplacedRoot(json: record) {
+          result[esp.uuid.uppercased()] = parsed
+        }
+      }
+      return result
+    }
+
     /// Reads an EFI partition in place when macOS already mounted it, otherwise
     /// straight from its raw device. It must be the one the approved snapshot
     /// names, by BSD identifier and UUID, before and after it is read.

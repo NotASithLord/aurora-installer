@@ -69,7 +69,10 @@ final class LiveInstallerEnvironment: InstallerEnvironment, @unchecked Sendable 
     }
     self.macOSFreeBytes = macOSFreeBytes
     self.selection = selection
-    self.inspector = inspector ?? NativeInstallerInspector(stubOverride: stub)
+    self.inspector =
+      inspector
+      ?? NativeInstallerInspector(
+        stubOverride: stub, helper: { try? InstallerHelperSetup.submitter() })
     self.inspectHost = inspectHost
     self.prefetch = prefetch
     self.helperProbe = helperProbe
