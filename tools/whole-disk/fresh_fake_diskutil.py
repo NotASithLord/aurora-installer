@@ -7,6 +7,15 @@ fresh-install-test.py. Only what aurora-fresh-install calls:
            addPartition PREDECESSOR (apfs LABEL | %EFI% %noformat% | %Linux% %noformat%) BYTES
   newfs_msdos -F 32 -v LABEL [-I ID] /dev/rdisk0sN
 
+and, for oobe-image-test.py:
+
+  diskutil apfs listUsers VOLUME -plist | info -plist VOLUME-UUID
+  bless --getBoot --plist
+
+STATE["users"] maps a Data volume's UUID to its listUsers entries,
+STATE["mounts"] a volume's UUID to its MountPoint, STATE["boot"] is the
+volume UUID bless reports as the startup volume.
+
 Partition N is GPT entry N. The APFS view (which container holds which
 volumes) lives in STATE beside the image. STATE["crash"], when set to a
 command word, makes that command do its work and then exit 137, as if
@@ -116,6 +125,22 @@ def main():
         return
 
     kinds = state["kinds"]
+
+    def volumes():
+        """Every APFS volume: (uuid, name, role, group, container ident)."""
+        for ident, x in by_id.items():
+            kind = kinds.get(x["uuid"])
+            for name, role in VOLS.get(kind, []):
+                vid = u5("data", x["uuid"]) if role == "Data" else u5(name, x["uuid"])
+                group = u5("data", x["uuid"]) if kind in ("macos", "stub") and role in (
+                    "System", "Data") else None
+                yield vid, name, role, group, ident
+
+    if prog == "bless":
+        if args != ["--getBoot", "--plist"]:
+            die(f"bless stand-in: unsupported {args}")
+        out({"Boot Volume": state.get("boot", "")})
+        return
     if args[:2] == ["list", "-plist"] and args[2:] == ["disk0"]:
         out({"AllDisksAndPartitions": [{
             "DeviceIdentifier": "disk0", "Content": "GUID_partition_scheme",
@@ -140,7 +165,22 @@ def main():
                  "Content": TYPES[x["type"]], "PartitionMapPartitionOffset": x["first"] * SS,
                  "Size": (x["last"] + 1 - x["first"]) * SS})
         else:
-            die(f"Could not find disk: {ident}")
+            hit = [v for v in volumes() if v[0] == ident.upper()]
+            if len(hit) != 1:
+                die(f"Could not find disk: {ident}")
+            vid, name, role, group, cont = hit[0]
+            info = {"DeviceIdentifier": "disk" + str(10 + int(cont.rsplit("s", 1)[1])) + "s1",
+                    "VolumeUUID": vid, "VolumeName": name,
+                    "MountPoint": state.get("mounts", {}).get(vid, "")}
+            if group:
+                info["APFSVolumeGroupID"] = group
+            out(info)
+    elif args[:2] == ["apfs", "listUsers"] and args[3:] == ["-plist"]:
+        vid = args[2].upper()
+        if not any(v[0] == vid and v[2] == "Data" for v in volumes()):
+            die(f"listUsers: {args[2]} is not a Data volume here")
+        users = state.get("users", {}).get(vid)
+        out({"Users": users} if users else {})
     elif args[:3] == ["apfs", "list", "-plist"]:
         cs = []
         for ident, x in by_id.items():

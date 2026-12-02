@@ -479,9 +479,14 @@ public enum RecoveryAccountInstaller {
     return users
   }
 
-  public static func prepare(_ target: RecoveryAccountTarget, username: String, password: Data)
-    throws -> RecoveryAccountRecord
-  {
+  /// `firstToken` is only for out-of-box installation (`OutOfBox`), on a Mac
+  /// with no APFS user anywhere: the password is set without
+  /// `;DisabledTags;SecureToken`, so the first token on this volume can go to
+  /// this account. Otherwise the tag keeps the token for Apple's Startup Disk
+  /// authorization by an existing owner.
+  public static func prepare(
+    _ target: RecoveryAccountTarget, username: String, password: Data, firstToken: Bool = false
+  ) throws -> RecoveryAccountRecord {
     guard validName(username) else {
       throw AccountSetupFailure("Choose a lowercase recovery username.")
     }
@@ -581,7 +586,10 @@ public enum RecoveryAccountInstaller {
         _ = try ds(ctx, ["-merge", groupPath, "GroupMembers", record.generatedUID])
       }
       if (existing?["ShadowHashData"] as? [Data] ?? []).isEmpty {
-        _ = try ds(ctx, ["-create", name, "AuthenticationAuthority", ";DisabledTags;SecureToken"])
+        if !firstToken {
+          _ = try ds(
+            ctx, ["-create", name, "AuthenticationAuthority", ";DisabledTags;SecureToken"])
+        }
         var input = password
         input.append(10)
         _ = try ds(ctx, ["-passwd", name], input: input)

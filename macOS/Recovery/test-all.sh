@@ -38,5 +38,8 @@ compile_run directory-swap Sources/Account/RecoveryDigest.swift Sources/Account/
 compile_run baseline Sources/Account/RecoveryDigest.swift Sources/RecoveryBaseline.swift Tests/RecoveryBaselineCheck.swift
 compile_run macos-removal Sources/MacOSRemoval.swift Tests/MacOSRemovalCheck.swift
 compile_run fresh-whole-disk Sources/MacOSRemoval.swift Sources/FreshWholeDisk.swift Tests/FreshWholeDiskCheck.swift
+compile_run out-of-box Sources/MacOSRemoval.swift Sources/FreshWholeDisk.swift Sources/OutOfBox.swift Tests/OutOfBoxCheck.swift
+xcrun swiftc -parse-as-library Sources/MacOSRemoval.swift Sources/FreshWholeDisk.swift Sources/FreshWholeDiskInstall.swift Sources/OutOfBox.swift Sources/OutOfBoxInstall.swift Tools/OutOfBoxStatusTool.swift -o "$out/oobe-status-tool"
+rc=0; "$out/oobe-status-tool" 2>/dev/null || rc=$?; [[ $rc == 64 ]]
 xcrun swiftc -parse-as-library Sources/MacOSRemoval.swift Sources/FreshWholeDisk.swift Sources/FreshWholeDiskInstall.swift Tools/FreshWholeDiskInstallTool.swift -o "$out/aurora-fresh-install"
 rc=0; "$out/aurora-fresh-install" 2>/dev/null || rc=$?; [[ $rc == 64 ]]

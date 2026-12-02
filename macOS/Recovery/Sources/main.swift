@@ -948,6 +948,12 @@ if CommandLine.arguments.dropFirst().first == "--build-mode" {
   exit(0)
 }
 
+// Out-of-box installation runs from System Recovery before any installation
+// (and so any paired Recovery) exists.
+if CommandLine.arguments.dropFirst().first == "--oobe-command" {
+  exit(OutOfBoxCommand.main(Array(CommandLine.arguments.dropFirst(2))))
+}
+
 if CommandLine.arguments.dropFirst().first == "--aura-command" {
   do {
     try RecoveryActions.cli(Array(CommandLine.arguments.dropFirst(2)))
