@@ -131,9 +131,6 @@ private final class InstallerApplicationDelegate: NSObject, NSApplicationDelegat
           window.setContentSize(NSSize(width: 840, height: compact ? 580 : 680))
           window.center()
         }
-        for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
-          window.standardWindowButton(button)?.isHidden = true
-        }
       }
     }
 
@@ -432,7 +429,11 @@ struct AuroraAppleInstallerApp: App {
               }
             }.disabled(!simulation.canChangeChannel)
             Toggle("Slow Playback", isOn: $simulation.slow)
-            Toggle("Dark Appearance", isOn: $simulation.dark)
+            Picker("Appearance", selection: $simulation.appearance) {
+              ForEach(SimulationControls.AppearanceOverride.allCases) { item in
+                Text(item.rawValue).tag(item)
+              }
+            }
             Divider()
             Button("Preview Recovery Handoff…") { simulation.previewsRecoveryHandoff = true }
             Picker("Removal Scenario", selection: $simulation.removalScenario) {
@@ -560,7 +561,7 @@ struct AuroraAppleInstallerApp: App {
       if CommandLine.arguments.contains(where: { $0.hasPrefix("--preview-screen=") }) {
         return CommandLine.arguments.contains("--preview-dark") ? .dark : .light
       }
-      if isSimulation { return simulation.dark ? .dark : .light }
+      if isSimulation { return simulation.appearance.colorScheme }
     #endif
     return nil
   }
