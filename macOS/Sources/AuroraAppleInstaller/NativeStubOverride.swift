@@ -190,24 +190,36 @@
           (try? NativeInspectionPolicy.Version.atLeast(entry.version, minimum)) == true
         else { return false }
         if let hw = liveHardware {
-          guard
-            (try? NativeInspectionPolicy.Version.bootAtLeast(hw.bootVersion, entry.minimumBoot))
-              == true,
-            (try? NativeInspectionPolicy.Version.atLeast(hw.macOSVersion, entry.minimumMacOS))
-              == true,
-            (try? NativeInspectionPolicy.Version.atLeast(
-              hw.recoveryVersion, entry.minimumRecovery)) == true
-          else { return false }
+          if let minBoot = entry.minimumBoot,
+            (try? NativeInspectionPolicy.Version.bootAtLeast(hw.bootVersion, minBoot)) != true
+          {
+            return false
+          }
+          if let minMacOS = entry.minimumMacOS,
+            (try? NativeInspectionPolicy.Version.atLeast(hw.macOSVersion, minMacOS)) != true
+          {
+            return false
+          }
+          if let minRecovery = entry.minimumRecovery,
+            (try? NativeInspectionPolicy.Version.atLeast(hw.recoveryVersion, minRecovery)) != true
+          {
+            return false
+          }
         }
         return true
       }
       let boardEntries = eligible.filter { $0.models?.contains(model) ?? true }
       var seen = Set<StubOverrideChoice>()
-      let qualifiedChoices = boardEntries.map(\.stubChoice).filter { seen.insert($0).inserted }
+      let qualifiedChoices = boardEntries.map {
+        StubOverrideChoice(version: $0.version, build: $0.build)
+      }.filter { seen.insert($0).inserted }
       let defaultChoice = qualifiedChoices.last
       let edgeEntry = eligible.last { entry in
         entry.version == "27.2"
           && (defaultChoice.map { $0.version != entry.version } ?? true)
+      }
+      let edgeChoice = edgeEntry.map {
+        StubOverrideChoice(version: $0.version, build: $0.build)
       }
       let defaultVersion = defaultChoice?.version ?? minimum
       let stubBytes: UInt64 =
@@ -215,7 +227,7 @@
         ? 5_999_951_872 : 2_499_805_184
       return BoardStubPolicy(
         minimumVersion: minimum, qualifiedChoices: qualifiedChoices,
-        defaultChoice: defaultChoice, edgeChoice: edgeEntry?.stubChoice,
+        defaultChoice: defaultChoice, edgeChoice: edgeChoice,
         defaultStubBytes: stubBytes)
     }
 
