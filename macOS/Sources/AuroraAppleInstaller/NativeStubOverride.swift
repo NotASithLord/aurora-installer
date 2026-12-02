@@ -195,13 +195,13 @@
           {
             return false
           }
-          if let minMacOS = entry.minimumMacOS,
-            (try? NativeInspectionPolicy.Version.atLeast(hw.macOSVersion, minMacOS)) != true
+          if let minMacOS = entry.minimumMacOS, let macOS = hw.macOSVersion,
+            (try? NativeInspectionPolicy.Version.atLeast(macOS, minMacOS)) != true
           {
             return false
           }
-          if let minRecovery = entry.minimumRecovery,
-            (try? NativeInspectionPolicy.Version.atLeast(hw.recoveryVersion, minRecovery)) != true
+          if let minRecovery = entry.minimumRecovery, let recovery = hw.recoveryVersion,
+            (try? NativeInspectionPolicy.Version.atLeast(recovery, minRecovery)) != true
           {
             return false
           }
