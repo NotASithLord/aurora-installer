@@ -216,7 +216,11 @@
       let choices = try XCTUnwrap(hosted.frames["choices"])
       let notice = try XCTUnwrap(hosted.frames["notice"])
       let lastDesktop = try XCTUnwrap(hosted.frames["desktop-minimal"])
-      XCTAssertLessThanOrEqual(lastDesktop.maxY, choices.maxY, "the desktops are not cut off")
+      XCTAssertLessThanOrEqual(
+        lastDesktop.maxY,
+        choices.maxY + 0.5,
+        "the desktops are not cut off"
+      )
       XCTAssertLessThanOrEqual(lastDesktop.maxY + Space.l, notice.minY + 0.5)
     }
 

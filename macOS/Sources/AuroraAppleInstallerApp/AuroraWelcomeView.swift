@@ -244,7 +244,7 @@ struct AuroraWelcomeView: View {
             }
             showsAll = true
           }
-            .auroraSecondaryButton(size: .large)
+          .auroraSecondaryButton(size: .large)
         }
       }
     }
