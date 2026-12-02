@@ -18,6 +18,8 @@
       let legacyTitles: [String]
       let layouts: [String: String]
       let availability: DistributionDescriptor.Availability
+      let supportsDesktop: Bool
+      let targetFamily: DistributionDescriptor.TargetFamily
     }
 
     /// The package defines AURORA_ENABLE_OMARCHY for the library only, from
@@ -35,7 +37,7 @@
           + "[fedoraproject.org](https://fedoraproject.org/). Fedora is a registered trademark "
           + "of Red Hat, Inc., or its subsidiaries in the United States and other countries.",
         legacyTitles: ["Fedora Aurora Remix"], layouts: ["fedora-btrfs-v1": "btrfs"],
-        availability: .everyone),
+        availability: .everyone, supportsDesktop: true, targetFamily: .linux),
       Expected(
         id: "arch", title: "Aurora Alarm", shortTitle: "Arch Linux ARM", tileSubtitle: nil,
         desktops: ["kde", "gnome", "minimal"], defaultDesktop: "kde",
@@ -43,21 +45,32 @@
           "Aurora Alarm is based on Arch Linux ARM and is not provided or endorsed by the "
           + "Arch Linux or Arch Linux ARM projects.",
         legacyTitles: ["Aurora ALARM"],
-        layouts: ["alarm-ext4-v1": "ext4", "alarm-btrfs-v1": "btrfs"], availability: .everyone),
+        layouts: ["alarm-ext4-v1": "ext4", "alarm-btrfs-v1": "btrfs"], availability: .everyone,
+        supportsDesktop: true, targetFamily: .linux),
       Expected(
         id: "nixos", title: "Aurora NixOS", shortTitle: "NixOS", tileSubtitle: nil,
         desktops: ["kde", "gnome", "minimal"], defaultDesktop: "kde",
         notice:
           "Aurora NixOS is based on NixOS and is not provided or endorsed by the NixOS project.",
         legacyTitles: [], layouts: ["nixos-ext4-v1": "ext4", "nixos-btrfs-v1": "btrfs"],
-        availability: .everyone),
+        availability: .everyone, supportsDesktop: true, targetFamily: .linux),
+      Expected(
+        id: "windows11", title: "Windows 11", shortTitle: "Windows 11", tileSubtitle: "ARM64",
+        desktops: ["arm64"], defaultDesktop: "arm64",
+        notice:
+          "Windows 11 support is an independent Aurora project and is not provided, supported or "
+          + "endorsed by Microsoft. Microsoft and Windows are trademarks of the Microsoft group "
+          + "of companies.",
+        legacyTitles: [], layouts: [:], availability: .everyone, supportsDesktop: false,
+        targetFamily: .windows),
       Expected(
         id: "debian", title: "Aurora, based on Debian testing", shortTitle: "Debian",
         tileSubtitle: "Testing", desktops: ["kde", "gnome", "minimal"], defaultDesktop: "kde",
         notice:
           "Aurora, based on Debian testing, is not provided or endorsed by the Debian project. "
           + "Debian is a registered trademark owned by Software in the Public Interest, Inc.",
-        legacyTitles: [], layouts: ["debian-btrfs-v1": "btrfs"], availability: .developerOnly),
+        legacyTitles: [], layouts: ["debian-btrfs-v1": "btrfs"], availability: .developerOnly,
+        supportsDesktop: true, targetFamily: .linux),
       Expected(
         id: "omarchy", title: "Omarchy Aurora", shortTitle: "Omarchy", tileSubtitle: nil,
         desktops: ["hyprland"], defaultDesktop: "hyprland",
@@ -65,7 +78,7 @@
           "Omarchy Aurora combines Omarchy with Aurora's Arch Linux ARM hardware stack and is "
           + "not provided or endorsed by the Omarchy project.",
         legacyTitles: ["Omarchy"], layouts: ["alarm-btrfs-v1": "btrfs"],
-        availability: omarchyAvailability),
+        availability: omarchyAvailability, supportsDesktop: true, targetFamily: .linux),
     ]
 
     func testEveryDescriptorKeepsTheValuesTheSwitchesHeld() {
@@ -84,8 +97,9 @@
             uniqueKeysWithValues: descriptor.payloadLayouts.map { ($0.kind, $0.filesystem) }),
           expected.layouts, id)
         XCTAssertEqual(descriptor.availability, expected.availability, id)
+        XCTAssertEqual(descriptor.targetFamily, expected.targetFamily, id)
         XCTAssertEqual(descriptor.profileIDs, expected.desktops.map { id + "-" + $0 }, id)
-        XCTAssertTrue(descriptor.supportsDesktop, id)
+        XCTAssertEqual(descriptor.supportsDesktop, expected.supportsDesktop, id)
         XCTAssertEqual(descriptor.capabilities.contains(.requiresPortableGRUB), id == "nixos", id)
         // The id type's lookups give the same values.
         XCTAssertEqual(descriptor.distribution.title, expected.title)
@@ -98,17 +112,19 @@
 
     func testDesktopsKeepTheirTitlesBlurbsAndPreviews() {
       let desktops = DistributionRegistry.desktops
-      XCTAssertEqual(desktops.map(\.desktop.rawValue), ["kde", "gnome", "minimal", "hyprland"])
-      XCTAssertEqual(desktops.map(\.title), ["KDE Plasma", "GNOME", "Minimal (shell)", "Hyprland"])
+      XCTAssertEqual(
+        desktops.map(\.desktop.rawValue), ["kde", "gnome", "minimal", "arm64", "hyprland"])
+      XCTAssertEqual(
+        desktops.map(\.title), ["KDE Plasma", "GNOME", "Minimal (shell)", "ARM64", "Hyprland"])
       XCTAssertEqual(
         desktops.map { Array($0.blurb.utf8) },
         [
           "Familiar and customizable", "Clean and focused", "Lightweight shell",
-          "Omarchy\u{2019}s tiling desktop",
+          "Windows 11 for ARM64", "Omarchy\u{2019}s tiling desktop",
         ].map { Array($0.utf8) })
-      XCTAssertEqual(desktops.map(\.screenshot), ["KDE-Desktop", "GNOME-Desktop", nil, nil])
-      XCTAssertEqual(desktops.map(\.illustration), [.panel, .topBar, .shell, .tiling])
-      XCTAssertEqual(AuroraDesktop.allCases, [.kde, .gnome, .minimal, .hyprland])
+      XCTAssertEqual(desktops.map(\.screenshot), ["KDE-Desktop", "GNOME-Desktop", nil, nil, nil])
+      XCTAssertEqual(desktops.map(\.illustration), [.panel, .topBar, .shell, .panel, .tiling])
+      XCTAssertEqual(AuroraDesktop.allCases, [.kde, .gnome, .minimal, .arm64, .hyprland])
       for desktop in desktops {
         XCTAssertEqual(desktop.desktop.title, desktop.title)
       }
@@ -123,11 +139,11 @@
     func testPersistedIdsAndProfileIdsAreUnchanged() throws {
       XCTAssertEqual(
         AuroraDistribution.allCases.map(\.rawValue),
-        ["fedora", "arch", "nixos", "debian", "omarchy"])
+        ["fedora", "arch", "nixos", "windows11", "debian", "omarchy"])
       let optedIn = Self.omarchyAvailability == .everyone
       XCTAssertEqual(
         AuroraDistribution.installable,
-        [.fedora, .arch, .nixos, .debian] + (optedIn ? [.omarchy] : []))
+        [.fedora, .arch, .nixos, .windows11, .debian] + (optedIn ? [.omarchy] : []))
       let encoder = JSONEncoder()
       encoder.outputFormatting = .sortedKeys
       let selection = AuroraInstallationSelection(distribution: .fedora, desktop: .gnome)
@@ -142,6 +158,8 @@
       // Unknown ids are refused, as the enum's raw values were.
       XCTAssertNil(AuroraDistribution(rawValue: "steamos"))
       XCTAssertNil(AuroraDesktop(rawValue: "gamemode"))
+      XCTAssertEqual(AuroraDistribution(rawValue: "windows11"), .windows11)
+      XCTAssertEqual(AuroraDesktop(rawValue: "arm64"), .arm64)
       XCTAssertEqual(AuroraDistribution(rawValue: "omarchy"), .omarchy)
       XCTAssertEqual(AuroraDesktop(rawValue: "hyprland"), .hyprland)
       for json in [
@@ -154,12 +172,15 @@
       // Logs and labels interpolate the bare id, as the enum cases did.
       XCTAssertEqual("\(AuroraDistribution.debian)-\(AuroraDesktop.minimal)", "debian-minimal")
       XCTAssertEqual(AuroraInstallationSelection(distribution: .arch).profileID, "arch-kde")
+      XCTAssertEqual(
+        AuroraInstallationSelection(distribution: .windows11).profileID, "windows11-arm64")
       XCTAssertEqual(AuroraInstallationSelection().summary, "Aurora Fedora Remix · GNOME")
+      XCTAssertEqual(AuroraInstallationSelection(distribution: .windows11).summary, "Windows 11")
     }
 
     func testRecognizedTitlesAndESPLabelsAreUnchanged() {
       let titles: Set<String> = [
-        "Aurora Fedora Remix", "Aurora Alarm", "Aurora NixOS", "Omarchy Aurora",
+        "Aurora Fedora Remix", "Aurora Alarm", "Aurora NixOS", "Windows 11", "Omarchy Aurora",
         "Aurora, based on Debian testing", "Fedora Aurora Remix", "Aurora ALARM", "Omarchy",
       ]
       XCTAssertEqual(NativeKnownInstallations.recognizedTitles, titles)
@@ -209,8 +230,8 @@
       XCTAssertEqual(
         Dictionary(uniqueKeysWithValues: DistributionRegistry.all.map { ($0.id, $0.logo) }),
         [
-          "fedora": "fedora", "arch": "arch", "nixos": "nixos", "omarchy": "omarchy",
-          "debian": "debian",
+          "fedora": "fedora", "arch": "arch", "nixos": "nixos", "windows11": nil,
+          "omarchy": "omarchy", "debian": "debian",
         ])
     }
 

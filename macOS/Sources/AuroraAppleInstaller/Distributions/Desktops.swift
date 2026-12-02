@@ -12,4 +12,6 @@ extension DesktopDescriptor {
     .minimal, title: "Minimal (shell)", blurb: "Lightweight shell", illustration: .shell)
   public static let hyprland = DesktopDescriptor(
     .hyprland, title: "Hyprland", blurb: "Omarchy’s tiling desktop", illustration: .tiling)
+  public static let arm64 = DesktopDescriptor(
+    .arm64, title: "ARM64", blurb: "Windows 11 for ARM64", illustration: .panel)
 }

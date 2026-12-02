@@ -89,10 +89,11 @@ import sys
 release = Path(sys.argv[1])
 profiles = {distribution + "-" + desktop for distribution in ("fedora", "arch", "nixos")
             for desktop in ("kde", "gnome", "minimal")} | {"omarchy-hyprland"}
-# A developer build with Debian catalogs carries all three Debian profiles too.
+# A developer build with Debian or Windows 11 catalogs carries those profiles too.
 debian = {"debian-" + desktop for desktop in ("kde", "gnome", "minimal")}
+windows11 = {"windows11-arm64"}
 found = {path.name for path in (release / "Profiles").iterdir()}
-assert found in (profiles, profiles | debian), sorted(found)
+assert found in (profiles, profiles | debian, profiles | windows11, profiles | debian | windows11), sorted(found)
 profiles = found
 for path in [release, *release.rglob("*")]:
     mode = path.stat().st_mode

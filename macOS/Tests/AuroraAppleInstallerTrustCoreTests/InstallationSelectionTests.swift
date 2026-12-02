@@ -24,7 +24,8 @@ final class InstallationSelectionTests: XCTestCase {
   }
 
   func testEveryDistributionListsKDEThenGNOMEThenMinimal() {
-    for distribution in AuroraDistribution.allCases where distribution != .omarchy {
+    for distribution in AuroraDistribution.allCases
+    where distribution != .omarchy && distribution != .windows11 {
       XCTAssertEqual(
         distribution.availableDesktops, [.kde, .gnome, .minimal], distribution.rawValue)
       XCTAssertTrue(distribution.availableDesktops.contains(distribution.defaultDesktop))
@@ -33,7 +34,7 @@ final class InstallationSelectionTests: XCTestCase {
 
   func testEachLinuxDesktopHasItsOwnProfile() {
     let optedIn = ProcessInfo.processInfo.environment["AURORA_ENABLE_OMARCHY"] == "1"
-    let distributions: [AuroraDistribution] = [.fedora, .arch, .nixos, .debian]
+    let distributions: [AuroraDistribution] = [.fedora, .arch, .nixos, .windows11, .debian]
     XCTAssertEqual(
       AuroraDistribution.installable,
       distributions + (optedIn ? [.omarchy] : []))
@@ -41,6 +42,7 @@ final class InstallationSelectionTests: XCTestCase {
       "fedora-kde", "fedora-gnome", "fedora-minimal",
       "arch-kde", "arch-gnome", "arch-minimal",
       "nixos-kde", "nixos-gnome", "nixos-minimal",
+      "windows11-arm64",
       "debian-kde", "debian-gnome", "debian-minimal",
     ]
     if optedIn { expected.insert("omarchy-hyprland") }

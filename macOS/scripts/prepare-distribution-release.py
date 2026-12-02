@@ -16,6 +16,7 @@ PROFILES = tuple(f"{distribution}-{desktop}" for distribution in ("fedora", "arc
                  for desktop in ("kde", "gnome", "minimal"))
 OMARCHY_PROFILE = "omarchy-hyprland"
 DEBIAN_PROFILES = tuple(f"debian-{desktop}" for desktop in ("kde", "gnome", "minimal"))
+WINDOWS11_PROFILE = "windows11-arm64"
 # The development delivery lineage the app reads as Testing when a catalog
 # declares no channel. This is ReleaseCatalogChannelPolicy.isLegacyDevelopment
 # and the undeclared Testing rule in validate(); both are pinned to the same
@@ -76,8 +77,10 @@ def prepare(source, output, sealed=False, signing_team=None, stable_release_tag=
         raise ValueError("AURORA_ENABLE_OMARCHY must be 0 or 1")
     has_debian = any((source / profile).exists() or (source / profile).is_symlink()
                      for profile in DEBIAN_PROFILES)
+    has_windows11 = (source / WINDOWS11_PROFILE).exists() or (source / WINDOWS11_PROFILE).is_symlink()
     profiles = (PROFILES + ((OMARCHY_PROFILE,) if omarchy == "1" else ())
-                + (DEBIAN_PROFILES if has_debian else ()))
+                + (DEBIAN_PROFILES if has_debian else ())
+                + ((WINDOWS11_PROFILE,) if has_windows11 else ()))
     if signing_team is not None and not re.fullmatch(r"[A-Z0-9]{10}", signing_team):
         raise ValueError("invalid release signing team")
     if stable_release_tag is not None and not re.fullmatch(

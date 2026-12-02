@@ -157,6 +157,7 @@
     "sha256": "7879e513bc7f0c576ee4070c6de89be1de4f2ed62011300eac77f552f1feb34b"
   },
   "DistributionLogos: not used": {
-    "steamos": "No Valve or SteamOS marks until Valve allows them; text only (Ryan, 2026-12-01)."
+    "steamos": "No Valve or SteamOS marks until Valve allows them; text only (Ryan, 2026-12-01).",
+    "windows11": "No Microsoft or Windows marks without Microsoft permission; monogram only."
   }
 }

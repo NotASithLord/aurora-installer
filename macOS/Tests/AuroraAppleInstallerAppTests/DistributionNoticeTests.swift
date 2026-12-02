@@ -95,6 +95,7 @@
           "Fedora_Remix_secondary_mark.svg") ?? false)
       XCTAssertNotNil(manifest["DistributionLogos/arch.png"]?["permission"])
       XCTAssertNotNil(manifest["DistributionLogos: not used"]?["steamos"])
+      XCTAssertNotNil(manifest["DistributionLogos: not used"]?["windows11"])
       let credits = TrademarkNotice.credits.string
       XCTAssertTrue(credits.contains("Fedora Remix mark"))
       XCTAssertTrue(credits.contains("NixOS Logo\u{201D} by Simon Frankau"))
@@ -123,6 +124,7 @@
       XCTAssertEqual(AuroraDistribution.fedora.title, "Aurora Fedora Remix")
       XCTAssertEqual(AuroraDistribution.arch.title, "Aurora Alarm")
       XCTAssertEqual(AuroraDistribution.nixos.title, "Aurora NixOS")
+      XCTAssertEqual(AuroraDistribution.windows11.title, "Windows 11")
       XCTAssertEqual(AuroraDistribution.debian.title, "Aurora, based on Debian testing")
       XCTAssertEqual(
         DistributionRegistry.all.flatMap(\.legacyTitles),
@@ -134,7 +136,7 @@
       // which the tile's accessibility value, the notice and the masthead use.
       XCTAssertEqual(
         DistributionRegistry.installable.filter { $0.distribution != .omarchy }.map(\.shortTitle),
-        ["Fedora Remix", "Arch Linux ARM", "NixOS", "Debian"])
+        ["Fedora Remix", "Arch Linux ARM", "NixOS", "Windows 11", "Debian"])
       XCTAssertEqual(AuroraDistribution.omarchy.shortTitle, "Omarchy")
       for distribution in DistributionRegistry.all {
         XCTAssertFalse(distribution.shortTitle.contains("Aurora"), distribution.id)
@@ -146,7 +148,9 @@
           AuroraWelcomeView.tileAccessibilityValue(for: distribution), distribution.title)
       }
       XCTAssertEqual(AuroraWelcomeView.tileAccessibilityLabel(for: .fedora), "Fedora Remix")
+      XCTAssertEqual(AuroraWelcomeView.tileAccessibilityLabel(for: .windows11), "Windows 11, ARM64")
       XCTAssertEqual(AuroraWelcomeView.tileAccessibilityLabel(for: .debian), "Debian, Testing")
+      XCTAssertEqual(AuroraDistribution.windows11.tileSubtitle, "ARM64")
       XCTAssertEqual(AuroraDistribution.debian.tileSubtitle, "Testing")
       XCTAssertNil(AuroraDistribution.fedora.tileSubtitle)
     }

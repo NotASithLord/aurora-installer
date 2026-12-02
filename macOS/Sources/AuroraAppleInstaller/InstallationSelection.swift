@@ -36,6 +36,7 @@ public struct AuroraDistribution: RawRepresentable, Hashable, Codable, Identifia
   public static let fedora = Self(id: "fedora")
   public static let arch = Self(id: "arch")
   public static let nixos = Self(id: "nixos")
+  public static let windows11 = Self(id: "windows11")
   public static let omarchy = Self(id: "omarchy")
   public static let debian = Self(id: "debian")
 
@@ -96,6 +97,7 @@ public struct AuroraDesktop: RawRepresentable, Hashable, Codable, Identifiable, 
   public static let gnome = Self(id: "gnome")
   public static let minimal = Self(id: "minimal")
   public static let hyprland = Self(id: "hyprland")
+  public static let arm64 = Self(id: "arm64")
 
   public static var allCases: [Self] { DistributionRegistry.desktops.map(\.desktop) }
 
@@ -139,7 +141,9 @@ public struct AuroraInstallationSelection: Equatable, Codable, Sendable {
     distribution.rawValue + "-" + desktop.rawValue
   }
   public var summary: String {
-    distribution.title + " · " + desktop.title
+    distribution.supportsDesktop
+      ? distribution.title + " · " + desktop.title
+      : distribution.title
   }
   public static var allProfileIDs: Set<String> {
     Set(DistributionRegistry.installable.flatMap(\.profileIDs))
