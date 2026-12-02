@@ -4,11 +4,10 @@ import SwiftUI
 
 /// The Space screen's one card: what macOS keeps and what the new system
 /// gets in two big numbers, the Light, Balanced and Half presets between
-/// them on the numbers' centre line (mockup Space), and the disk as a
-/// two-part bar whose boundary is the handle. The bar grows taller when the
-/// window has room (`SpaceSplitBar.height` to `maxHeight`). Drag
-/// the boundary, click a preset, or focus the bar and press the arrow keys.
-/// The size is checked (`onSizeChosen`) when a drag ends.
+/// them on the numbers' centre line (mockup Space), an exact-size edit pencil,
+/// and the disk as a compact two-part bar whose boundary is the handle. Drag
+/// the boundary, click a preset, type an exact size, or focus the bar and
+/// press the arrow keys. The size is checked (`onSizeChosen`) when a drag ends.
 struct SpaceSplitCard: View {
   let plan: PlanDisplay
   let targetName: String
@@ -16,10 +15,13 @@ struct SpaceSplitCard: View {
   var pendingAllocationBytes: UInt64? = nil
   let onSizeChosen: (UInt64) -> Void
   var onEditingChange: (Bool) -> Void = { _ in }
+  var opensSizePromptForPreview = false
 
   @Environment(\.installerFlavour) private var flavour
   /// The size under the finger, before it is checked.
   @State private var draggedBytes: UInt64?
+  @State private var sizeInput = DiskSizeInput()
+  @State private var showsSizePrompt = false
 
   private static let gigabyte: Double = 1_000_000_000
 
@@ -32,9 +34,11 @@ struct SpaceSplitCard: View {
         HStack(alignment: .spaceFigureLine, spacing: Space.l) {
           figure("macOS keeps", bytes: macOSBytes, accent: false, alignment: .leading)
           Spacer(minLength: Space.m)
-          presets
-            .alignmentGuide(.spaceFigureLine) { $0[VerticalAlignment.center] }
-          Spacer(minLength: Space.m)
+          if plan.isResizable {
+            presets
+              .alignmentGuide(.spaceFigureLine) { $0[VerticalAlignment.center] }
+            Spacer(minLength: Space.m)
+          }
           figure("\(targetName) gets", bytes: shownBytes, accent: true, alignment: .trailing)
         }
         SpaceSplitBar(
@@ -45,12 +49,32 @@ struct SpaceSplitCard: View {
           onStep: { direction in step(direction) }
         )
         .disabled(isBusy || !plan.isResizable)
+        if !plan.isResizable {
+          Text("Uses all free space · macOS keeps its size.")
+            .font(InstallerTheme.caption)
+            .foregroundStyle(flavour.palette.secondaryText.color)
+        }
         ForEach(plan.spaceCautions(for: shownBytes), id: \.self) { caution in
           CautionCallout(text: caution)
         }
       }
     }
+    .sheet(
+      isPresented: $showsSizePrompt,
+      onDismiss: {
+        if sizeInput.isEditing { cancelSizeEdit() }
+      }
+    ) {
+      DiskSizePrompt(
+        input: $sizeInput, minimumBytes: plan.minimumBytes, maximumBytes: plan.maximumBytes,
+        onApply: applySizeEdit, onCancel: cancelSizeEdit)
+    }
     .onChange(of: plan.auroraBytes) { _, _ in draggedBytes = nil }
+    .onAppear {
+      #if DEBUG
+        if opensSizePromptForPreview { beginSizeEdit() }
+      #endif
+    }
   }
 
   /// What macOS already holds: the part of its share the bar draws darker.
@@ -64,16 +88,51 @@ struct SpaceSplitCard: View {
   ) -> some View {
     VStack(alignment: alignment, spacing: Space.xxs) {
       SectionLabel(text: title)
-      Text(PlainLanguage.bytes(bytes))
-        .font(.system(size: 34, weight: .bold, design: .rounded))
-        .monospacedDigit()
-        .contentTransition(.numericText())
-        .foregroundStyle(accent ? flavour.palette.accent.color : flavour.palette.text.color)
-        .lineLimit(1)
-        .minimumScaleFactor(0.6)
-        .alignmentGuide(.spaceFigureLine) { $0[VerticalAlignment.center] }
+      HStack(alignment: .center, spacing: Space.xs) {
+        if accent && plan.isResizable {
+          Button(action: beginSizeEdit) {
+            Image(systemName: "pencil")
+              .font(Font.body.weight(.medium))
+              .frame(width: 24, height: 24)
+          }
+          .buttonStyle(.plain)
+          .foregroundStyle(flavour.palette.secondaryText.color)
+          .disabled(isBusy)
+          .accessibilityLabel("Enter exact size for \(targetName)")
+          .help("Enter exact size")
+        }
+        Text(PlainLanguage.bytes(bytes))
+          .font(.system(.largeTitle, design: .rounded).weight(.bold))
+          .monospacedDigit()
+          .contentTransition(.numericText())
+          .foregroundStyle(accent ? flavour.palette.accent.color : flavour.palette.text.color)
+          .lineLimit(1)
+          .minimumScaleFactor(0.6)
+      }
+      .alignmentGuide(.spaceFigureLine) { $0[VerticalAlignment.center] }
     }
     .accessibilityElement(children: .combine)
+  }
+
+  private func beginSizeEdit() {
+    guard plan.isResizable, !isBusy else { return }
+    sizeInput.begin(
+      bytes: shownBytes, minimum: plan.minimumBytes, maximum: plan.maximumBytes)
+    onEditingChange(true)
+    showsSizePrompt = true
+  }
+
+  private func applySizeEdit() {
+    guard let chosen = sizeInput.apply() else { return }
+    showsSizePrompt = false
+    onEditingChange(false)
+    choose(chosen)
+  }
+
+  private func cancelSizeEdit() {
+    sizeInput.cancel()
+    showsSizePrompt = false
+    onEditingChange(false)
   }
 
   // MARK: Presets
@@ -163,10 +222,8 @@ struct SpaceSplitBar: View {
   @State private var hovered = false
   @FocusState private var focused: Bool
 
-  /// The bar's height when the window is short; it grows to `maxHeight`
-  /// when there is room.
+  /// Compact split-bar height matching the signed-off Space mockup.
   static let height: CGFloat = 56
-  static let maxHeight: CGFloat = 240
   private static let handleWidth: CGFloat = 14
 
   private var total: Double { Double(max(1, macOSBytes + newBytes)) }
@@ -191,7 +248,7 @@ struct SpaceSplitBar: View {
       }
     }
     .coordinateSpace(.named("space-bar"))
-    .frame(minHeight: Self.height, maxHeight: Self.maxHeight)
+    .frame(height: Self.height)
     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     .focusable()
     .focused($focused)

@@ -249,11 +249,9 @@ struct OnePageInstallerView: View {
         device: device, channel: session.existingInstallationChannel ?? channel,
         existingInstallation: session.existingInstallationChannel != nil),
       step: flowStep, title: pageTitle,
-      centersContent: pageContentAlignment == .center,
-      scrolls: isPartitions || isReview || isSpace || isInstalling,
-      // Space fills the room between the title and the footer (the bar
-      // grows), so the page has no empty half (ORCH5 12-01 09:33).
-      grows: isSpace || isInstalling
+      centersContent: pageContentAlignment == .center || isSpace,
+      scrolls: isPartitions || isReview || isInstalling,
+      grows: isInstalling
     ) {
       VStack(alignment: .leading, spacing: Space.l) { stage }
         .id(pageKey)
@@ -365,10 +363,11 @@ struct OnePageInstallerView: View {
     }
   }
 
-  /// A new installation's plan gets its own Space screen; a reset or a boot
-  /// loader update has nothing to size and goes straight to the review.
+  /// Every fresh installation gets the Space screen (interactive for a resize,
+  /// read-only for a fixed free-space extent); a reset or a boot loader update
+  /// has nothing to size and goes straight to the review.
   static func usesSpaceScreen(_ plan: PlanDisplay) -> Bool {
-    plan.isResizable && !plan.preservesStage1 && !plan.updatesBootLoader
+    !plan.preservesStage1 && !plan.updatesBootLoader
   }
 
   /// Ready to install is on screen.

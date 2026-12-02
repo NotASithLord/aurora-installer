@@ -39,6 +39,35 @@
           )
         } else if screen == "recovery" {
           RecoveryHandoffView(volumeName: "Aurora Fedora Remix", device: .simulation)
+        } else if screen.hasPrefix("allocation") || screen == "prefetch" {
+          let targetName =
+            InstallerFlavour.current.id == .omarchy ? "Omarchy" : "Fedora Remix"
+          InstallerPage(
+            header: InstallerPageHeader(device: .simulation, channel: .testing),
+            step: .space, title: "How much space for \(targetName)?",
+            centersContent: true
+          ) {
+            VStack(alignment: .leading, spacing: Space.l) {
+              SpaceSplitCard(
+                plan: plan, targetName: targetName,
+                isBusy: screen == "allocation-checking",
+                pendingAllocationBytes: screen == "allocation-checking" ? 160_000_000_000 : nil,
+                onSizeChosen: { allocation = $0 },
+                opensSizePromptForPreview: screen == "allocation-editing")
+              if screen == "prefetch" {
+                PrefetchStrip(state: .downloading(completed: 1_520_000_000, total: 4_280_000_000))
+              }
+            }
+          } actions: {
+            if screen == "allocation-checking" {
+              Button("Stop checking", action: {}).auroraSecondaryButton()
+            } else {
+              Button("Back", action: {}).auroraSecondaryButton()
+            }
+            Button("Continue", action: {}).auroraPrimaryButton()
+              .disabled(screen == "allocation-checking")
+              .keyboardShortcut(.defaultAction)
+          }
         } else {
           InstallerPageLayout(
             showsFooter: screen != "loading",
