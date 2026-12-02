@@ -301,8 +301,13 @@ struct DeveloperSetupView: View {
         .accessibilityElement(children: .combine)
       }
       if let onReplaceStage1 {
-        Button(PlainLanguage.developerReplaceStage1Tool, action: onReplaceStage1)
-          .buttonStyle(InstallerLinkButtonStyle())
+        Button(PlainLanguage.developerReplaceStage1Tool) {
+          backend.apply(request)
+          onReplaceStage1()
+        }
+        .buttonStyle(InstallerLinkButtonStyle())
+        .disabled(
+          request.requestedStage1Path != nil && stubGate.check(for: request).refusal != nil)
       }
       if let onErase {
         Button(PlainLanguage.developerEraseTool, action: onErase)
