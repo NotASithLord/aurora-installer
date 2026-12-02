@@ -133,8 +133,8 @@
                 Self.window(developerMode: true) {
                   DeveloperSetupView(
                     device: .simulation, channel: InstallerSimulationEnvironment.launchChannel,
-                    backend: backend, initialMode: mode, onContinue: { _ in }, onErase: {},
-                    onUpdateStage1: {})
+                    backend: backend, initialMode: mode, onContinue: { _ in },
+                    onReplaceStage1: {}, onErase: {})
                 })
             })
         }
