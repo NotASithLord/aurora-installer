@@ -473,15 +473,6 @@ struct AuroraAppleInstallerApp: App {
         Toggle(PlainLanguage.developerModeMenuItem, isOn: developerModeBinding)
           .keyboardShortcut("d", modifiers: .command)
           .disabled(!canToggleDeveloperMode)
-        if developerMode, !DeveloperMode.shared.stubOverrideCandidates.isEmpty {
-          Picker(PlainLanguage.developerStubMenuTitle, selection: stubOverrideBinding) {
-            Text(PlainLanguage.developerStubDefault).tag(StubOverrideChoice?.none)
-            ForEach(DeveloperMode.shared.stubOverrideCandidates) { choice in
-              Text(choice.title).tag(StubOverrideChoice?.some(choice))
-            }
-          }
-          .disabled(liveSession?.canChangeChannel != true && !choosingSystem)
-        }
       }
       if InstallerBuildProfile.current.showsReleaseChannels {
         CommandMenu(PlainLanguage.channelMenuTitle) {
@@ -603,29 +594,9 @@ struct AuroraAppleInstallerApp: App {
 
   @State private var stubOverride: StubOverrideChoice?
 
-  private var stubOverrideBinding: Binding<StubOverrideChoice?> {
-    Binding(
-      get: { stubOverride },
-      set: {
-        DeveloperMode.shared.stubOverride = $0
-        let picked = DeveloperMode.shared.stubOverride
-        guard picked != stubOverride else { return }
-        stubOverride = picked
-        InstallerLog.progress(
-          "macOS stub for the next plan: "
-            + (picked?.title ?? PlainLanguage.developerStubDefault))
-        // The plan on screen was made for the other stub: make it again.
-        if !choosingSystem {
-          liveSession?.cancelPrefetchOnQuit()
-          liveSession = nil
-          generation = UUID()
-        }
-      })
-  }
-
-  /// Turning Developer mode on only shows more options; nothing on screen
-  /// changes. Turning it off drops a developer-only channel, distribution or
-  /// stub, and the plan on screen starts again from the regular defaults.
+  /// Turning Developer mode on opens Developer setup; turning it off drops any
+  /// developer-only channel, distribution or stub, and the plan on screen
+  /// starts again from the regular defaults.
   private func setDeveloperMode(_ on: Bool) {
     guard on != developerMode, canToggleDeveloperMode else { return }
     developerMode = on
@@ -633,13 +604,7 @@ struct AuroraAppleInstallerApp: App {
     DeveloperMode.shared.isOn = on
     InstallerLog.progress(
       on ? PlainLanguage.developerModeOnLog : PlainLanguage.developerModeOffLog)
-    guard !on else {
-      // The engine offers this Mac's known stubs once, when the menu can show.
-      if DeveloperMode.shared.stubOverrideCandidates.isEmpty {
-        DeveloperMode.shared.stubOverrideCandidates = NativeStubOverride.candidatesForThisMac()
-      }
-      return
-    }
+    guard !on else { return }
     let usedStubOverride = stubOverride != nil
     stubOverride = nil
     let preference = ReleaseChannelPreference()

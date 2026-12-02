@@ -23,7 +23,7 @@ Developer mode shows options that regular users never need. Press **Command-D** 
 
 ## macOS stub override
 
-The default stub is the one the sealed firmware policy chooses for this Mac. Developer mode's **Installation > macOS Stub** menu lists every stub an override may name on this Mac, listed for this board or not (`NativeStubOverride.candidates`, which uses `bypassCandidates`, filled into `DeveloperMode.shared.stubOverrideCandidates` when Developer mode turns on; the menu is hidden when there are fewer than two). `DeveloperMode.shared.stubOverride` is the pick, always `nil` outside Developer mode. Picking one starts the plan again.
+The default stub is the one the sealed firmware policy chooses for this Mac. In Developer mode, **Developer setup** lets you choose the qualified default, Edge, or a custom macOS version or build (`DeveloperMode.shared.stubOverride` is the pick, always `nil` outside Developer mode). Stub selection lives in Developer setup only and is not duplicated in the **Installation** menu.
 
 `--stub-version VERSION-OR-BUILD` (or `--stub-version=...`) on the command line sets the same override and works whether or not Developer mode is on. It wins over the menu. There is no environment variable.
 
