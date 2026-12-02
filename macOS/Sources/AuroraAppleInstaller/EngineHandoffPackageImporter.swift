@@ -160,7 +160,8 @@
         package.payloadURL == package.packageURL.appendingPathComponent(manifest.payload.fileName),
         package.restoreImageURL
           == package.packageURL.appendingPathComponent(manifest.restoreImage.fileName),
-        (package.customStage1URL != nil) == (manifest.customStage1 != nil),
+        package.customStage1URL
+          == manifest.customStage1.map { package.packageURL.appendingPathComponent($0.fileName) },
         identity.repairManifestDigest == nil
       else { throw EngineHandoffImportError.bindingMismatch }
       if intent == .reinstall {

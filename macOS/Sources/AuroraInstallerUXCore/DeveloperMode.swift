@@ -60,8 +60,8 @@
       }
     }
 
-    /// Custom Aura Stage 1 binary path (`.macho` or raw `.bin`) in Developer
-    /// mode, or `nil` to use the release's bundled Stage 1.
+    /// Custom Aura Stage 1 Mach-O boot object path in Developer mode, or
+    /// `nil` to use the release's bundled Stage 1.
     public var customStage1Path: String? {
       get { lock.withLock { on ? stage1Path : nil } }
       set {

@@ -38,6 +38,89 @@
       return result
     }
 
+    /// A raw Stage 1 as Developer setup accepts one inside a custom object:
+    /// code, a configuration block and the `STACKBOT` trailer last.
+    static func customRaw(code: String = "custom stage 1 code") -> Data {
+      Data(code.utf8) + Data("AURORA-S1-CFG01\0".utf8) + Data(count: 96) + Data("STACKBOT".utf8)
+    }
+
+    func testACustomObjectGivesBackItsRawStage1AndFillsAgain() throws {
+      let raw = Self.customRaw()
+      let object = Self.object(wrapping: raw)
+      let extracted = try MachOBootObject.extractRaw(object)
+      XCTAssertEqual(extracted, raw)
+      // What Developer setup extracts is what the installer fills and enrolls.
+      XCTAssertEqual(try MachOBootObject.fill(object, raw: extracted, filled: extracted), object)
+      var filled = extracted
+      filled[0] ^= 0xFF
+      let refilled = try MachOBootObject.fill(object, raw: extracted, filled: filled)
+      XCTAssertEqual(try MachOBootObject.extractRaw(refilled), filled)
+
+      let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
+        "aurora-custom-stage1-\(UUID().uuidString.lowercased())", isDirectory: true)
+      try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+      defer { try? FileManager.default.removeItem(at: directory) }
+      let file = directory.appendingPathComponent(MachOBootObject.customStage1FileName)
+      try object.write(to: file)
+      let loaded = try MachOBootObject.loadCustomStage1(at: file)
+      XCTAssertEqual(loaded.machO, object)
+      XCTAssertEqual(loaded.raw, raw)
+    }
+
+    func testACustomObjectThatIsNotAStage1IsRefused() throws {
+      let raw = Self.customRaw()
+      // No trailer.
+      XCTAssertThrowsError(
+        try MachOBootObject.extractRaw(Self.object(wrapping: Data(raw.dropLast(8)))))
+      // Bytes after the trailer that aren't padding.
+      var trailing = Self.object(wrapping: raw)
+      trailing[0x10000 + raw.count + 16] = 1
+      XCTAssertThrowsError(try MachOBootObject.extractRaw(trailing))
+      // No configuration block.
+      var unconfigured = raw
+      let magic = try XCTUnwrap(raw.range(of: Data("AURORA-S1-CFG01\0".utf8)))
+      unconfigured.replaceSubrange(magic, with: Data(repeating: 0x41, count: magic.count))
+      XCTAssertThrowsError(try MachOBootObject.extractRaw(Self.object(wrapping: unconfigured)))
+      // Not a Mach-O at all, such as a raw boot.bin.
+      XCTAssertThrowsError(try MachOBootObject.extractRaw(raw))
+      // Entered somewhere other than the raw image's entry point.
+      var entered = Self.object(wrapping: raw)
+      let entry = try XCTUnwrap(
+        entered.range(
+          of: Data(
+            withUnsafeBytes(
+              of: UInt64(0xFFFF_FE00_0701_4800).littleEndian,
+              Array.init))))
+      entered.replaceSubrange(
+        entry,
+        with: Data(withUnsafeBytes(of: UInt64(0xFFFF_FE00_0701_4000).littleEndian, Array.init)))
+      XCTAssertThrowsError(try MachOBootObject.extractRaw(entered))
+    }
+
+    func testACustomStage1FileMustBeARegularFileOfAtMost64MiB() throws {
+      let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
+        "aurora-custom-stage1-\(UUID().uuidString.lowercased())", isDirectory: true)
+      try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+      defer { try? FileManager.default.removeItem(at: directory) }
+      let object = Self.object(wrapping: Self.customRaw())
+      let file = directory.appendingPathComponent("stage1.macho")
+      try object.write(to: file)
+      let link = directory.appendingPathComponent("linked.macho")
+      try FileManager.default.createSymbolicLink(at: link, withDestinationURL: file)
+      XCTAssertThrowsError(try MachOBootObject.loadCustomStage1(at: link))
+      XCTAssertThrowsError(try MachOBootObject.loadCustomStage1(at: directory))
+      XCTAssertThrowsError(
+        try MachOBootObject.loadCustomStage1(at: directory.appendingPathComponent("missing")))
+      // A valid object grown past the limit (sparse, so the test stays small).
+      let large = directory.appendingPathComponent("large.macho")
+      try object.write(to: large)
+      let handle = try FileHandle(forWritingTo: large)
+      try handle.truncate(atOffset: MachOBootObject.maximumCustomStage1Bytes + 1)
+      try handle.close()
+      XCTAssertThrowsError(try MachOBootObject.loadCustomStage1(at: large))
+      _ = try MachOBootObject.loadCustomStage1(at: file)
+    }
+
     func testChipPredicateSplitsTheInspectionPolicyTableAtM4() throws {
       let policy = try NativeInspectionPolicy.sealed()
       let chips = try policy.chipMinimum.keys.map { try XCTUnwrap(UInt64($0)) }

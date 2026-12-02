@@ -111,8 +111,8 @@ struct DeveloperSetupRequest: Equatable, Sendable {
   var mode: DeveloperBootMode
   var stubName: String
   var stubSize: String
-  /// Optional path to a custom Aura Stage 1 binary (`.macho` or `.bin`), or
-  /// empty to use the release's bundled Stage 1.
+  /// Optional path to a custom Aura Stage 1 Mach-O boot object, or empty to
+  /// use the release's bundled Stage 1.
   var customStage1Path: String = ""
 
   /// The version or build the engine is asked for, or nil for the default.
