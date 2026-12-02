@@ -1,6 +1,7 @@
 import AuroraAppleInstallerTrustCore
 import AuroraInstallerUXCore
 import Foundation
+import RecoveryAccountCore
 
 /// How a Developer mode stub boots, as the Developer setup screen offers it.
 enum DeveloperBootMode: String, CaseIterable, Identifiable, Sendable {
@@ -145,16 +146,18 @@ struct DeveloperSetupRequest: Equatable, Sendable {
     return parts.joined(separator: " ")
   }
 
-  /// The stub this request picks: the row and, for Custom, what was typed.
+  /// The stub and optional custom Stage 1 this request picks.
   var stubPick: DeveloperStubPick {
-    DeveloperStubPick(option: stub.id, requested: requestedStub)
+    DeveloperStubPick(
+      option: stub.id, requested: requestedStub, stage1: requestedStage1Path)
   }
 }
 
-/// A stub pick. A check and the "at my own risk" tick each belong to one.
+/// A stub and Stage 1 pick. A check and the "at my own risk" tick belong to one.
 struct DeveloperStubPick: Hashable, Sendable {
   var option: String
   var requested: String?
+  var stage1: String? = nil
 }
 
 /// What the backend says about a stub pick, in the screen's words.
@@ -294,6 +297,15 @@ struct LiveDeveloperSetup: DeveloperSetupBackend {
   /// Software Update catalog (`NativeStubOverride.customChoice`), matching
   /// `#285`'s warn-before-block contract.
   func check(_ request: DeveloperSetupRequest) async -> DeveloperStubCheck {
+    if let stage1 = request.requestedStage1Path {
+      do {
+        _ = try MachOBootObject.loadCustomStage1(at: URL(fileURLWithPath: stage1))
+      } catch {
+        return DeveloperStubCheck(
+          refusal: (error as? LocalizedError)?.errorDescription ?? "\(error)",
+          caution: nil, needsConfirm: false)
+      }
+    }
     guard let requested = request.requestedStub else {
       return DeveloperStubCheck(refusal: nil, caution: nil, needsConfirm: false)
     }

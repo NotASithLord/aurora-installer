@@ -254,10 +254,9 @@ struct DeveloperSetupView: View {
     panel.canChooseFiles = true
     panel.canChooseDirectories = false
     panel.allowsMultipleSelection = false
-    let macho = UTType(filenameExtension: "macho")
-    let bin = UTType(filenameExtension: "bin")
-    let allowed = [macho, bin].compactMap { $0 }
-    if !allowed.isEmpty { panel.allowedContentTypes = allowed }
+    if let macho = UTType(filenameExtension: "macho") {
+      panel.allowedContentTypes = [macho]
+    }
     if panel.runModal() == .OK, let url = panel.url {
       request.customStage1Path = url.path
     }

@@ -12,7 +12,7 @@
     let archive: IPSWArchive
     var entries: [Entry]
     let icon: IPSWArchiveMember
-    let stage1: Data
+    var stage1: Data
     /// aura's Mach-O boot object for `stage1`, enrolled instead of it. Every
     /// plan that installs a new Stage 1 has one.
     var stage1MachO: Data? = nil
@@ -200,12 +200,21 @@
       let archive = try await IPSWArchive.open(
         NativePayloadRangeReader(package.payloadURL, owner: owner))
       guard
-        let plan = try await NativeESPPayloadPlan.make(
+        var plan = try await NativeESPPayloadPlan.make(
           metadata: metadata, archive: archive,
           device: package.deviceIdentifier,
           firmware: firmware.version.components(separatedBy: " ")[0],
           executeWindow: AuraStage1Format.usesExecuteWindow(chipID: facts.hardware.chipID))
       else { return nil }
+      if let customURL = package.customStage1URL {
+        let customMachO = try tree.read(customURL.lastPathComponent, maximum: 64 << 20)
+        plan.stage1 = try MachOBootObject.extractRaw(customMachO)
+        plan.stage1MachO = customMachO
+        plan.secureStage1MachO = nil
+        if plan.executeWindow {
+          plan.expandedStage1Bytes = try MachOBootObject.expandExecuteWindow(customMachO).size
+        }
+      }
       return NativeESPFilesExecution(
         package: package, approved: approved, plan: plan,
         owner: owner, environment: environment, disks: disks)

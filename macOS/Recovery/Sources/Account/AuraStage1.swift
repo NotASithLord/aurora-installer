@@ -351,6 +351,58 @@ public enum MachOBootObject {
     return result
   }
 
+  /// File name used when a Developer mode handoff carries a custom Stage 1.
+  public static let customStage1FileName = "custom-stage1.macho"
+  public static let maximumCustomStage1Bytes: UInt64 = 64 << 20
+
+  /// Extracts the embedded raw Aura Stage 1 image from `__TEXT_EXEC` of a
+  /// Mach-O Stage 1 boot object, checking that its configuration block is
+  /// present and only zero padding follows its `STACKBOT` trailer.
+  public static func extractRaw(_ object: Data) throws -> Data {
+    let (segments, entry) = try layout(object)
+    let code = segments["__TEXT_EXEC"]!
+    guard entry == code.vmaddr + rawEntryOffset else {
+      throw Invalid(reason: "it does not enter Stage 1 at its expected entry point")
+    }
+    let start = Int(code.fileoff)
+    let length = Int(code.filesize)
+    guard start >= 0, length > 8, start + length <= object.count else {
+      throw Invalid(reason: "__TEXT_EXEC is truncated")
+    }
+    let slice = object.subdata(in: start..<(start + length))
+    let trailer = Data("STACKBOT".utf8)
+    guard let range = slice.range(of: trailer, options: .backwards) else {
+      throw Invalid(reason: "Stage 1 trailer not found in __TEXT_EXEC")
+    }
+    let rawEnd = range.upperBound
+    guard slice[rawEnd..<slice.endIndex].allSatisfy({ $0 == 0 }) else {
+      throw Invalid(reason: "unexpected non-zero bytes after Stage 1 trailer")
+    }
+    let raw = Data(slice.prefix(rawEnd))
+    guard raw.range(of: Data("AURORA-S1-CFG01\0".utf8)) != nil else {
+      throw Invalid(reason: "Stage 1 configuration block not found")
+    }
+    return raw
+  }
+
+  /// Reads and validates a local custom Mach-O Stage 1 file (`<= 64 MiB`).
+  public static func loadCustomStage1(at url: URL) throws -> (machO: Data, raw: Data) {
+    let values = try url.resourceValues(
+      forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
+    guard values.isRegularFile == true, values.isSymbolicLink != true else {
+      throw Invalid(reason: "custom Stage 1 must be a regular file")
+    }
+    if let size = values.fileSize, UInt64(max(0, size)) > maximumCustomStage1Bytes {
+      throw Invalid(reason: "custom Stage 1 exceeds 64 MiB")
+    }
+    let data = try Data(contentsOf: url)
+    guard UInt64(data.count) <= maximumCustomStage1Bytes else {
+      throw Invalid(reason: "custom Stage 1 exceeds 64 MiB")
+    }
+    let raw = try extractRaw(data)
+    return (data, raw)
+  }
+
   /// The kcrz kmutil should derive for an unpadded object: load address to the
   /// end of __TEXT_EXEC, as for a padded one.
   public static func readOnlySize(_ object: Data) throws -> UInt64 {
