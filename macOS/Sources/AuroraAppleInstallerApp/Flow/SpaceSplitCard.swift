@@ -58,15 +58,14 @@ struct SpaceSplitCard: View {
           onDragEnd: { commit() },
           onStep: { direction in step(direction) }
         )
-        if !plan.isResizable {
-          Text(
-            "\(targetName) uses all \(PlainLanguage.bytes(shownBytes)) of this free space. "
-              + "macOS stays \(PlainLanguage.bytes(macOSBytes)) and isn’t changed."
-          )
-          .font(InstallerTheme.caption)
-          .foregroundStyle(flavour.palette.secondaryText.color)
-          .fixedSize(horizontal: false, vertical: true)
-          .accessibilityIdentifier("plan-fixed-extent")
+        if let fixedNote = Self.fixedFreeSpaceNote(
+          for: plan, targetName: targetName, shownBytes: shownBytes, macOSBytes: macOSBytes)
+        {
+          Text(fixedNote)
+            .font(InstallerTheme.caption)
+            .foregroundStyle(flavour.palette.secondaryText.color)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("plan-fixed-extent")
         }
         if isBusy {
           HStack(spacing: Space.xs) {
@@ -215,6 +214,18 @@ struct SpaceSplitCard: View {
   ) -> UInt64 {
     let total = Double(max(1, plan.diskTotalBytes))
     return clamp(total * (1 - min(1, max(0, fraction))), in: plan)
+  }
+
+  /// Target-named read-only reassurance shown only for fixed free-space extents
+  /// (never for a tight `.macOSResize` or `.otherContainerResize` where
+  /// `minimumBytes == maximumBytes`, which still shrinks its source container).
+  nonisolated static func fixedFreeSpaceNote(
+    for plan: PlanDisplay, targetName: String, shownBytes: UInt64, macOSBytes: UInt64
+  ) -> String? {
+    guard plan.allocationSource == .freeExtent, !plan.isResizable else { return nil }
+    return
+      "\(targetName) uses all \(PlainLanguage.bytes(shownBytes)) of this free space. "
+      + "macOS stays \(PlainLanguage.bytes(macOSBytes)) and isn’t changed."
   }
 
   // MARK: Changes

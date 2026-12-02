@@ -122,6 +122,45 @@
         32_000_000_000)
     }
 
+    func testFixedFreeSpaceNoteOnlyAppliesToFreeExtentPlans() {
+      let freeExtent = Self.makePlan(
+        source: .freeExtent, diskTotalBytes: 512_000_000_000,
+        auroraBytes: 192_000_000_000, isResizable: false,
+        minimumBytes: 192_000_000_000, maximumBytes: 192_000_000_000,
+        fixedMacOSBytes: 256_000_000_000, baselineMacOSBytes: 256_000_000_000,
+        otherAllocatedBytes: 64_000_000_000)
+      XCTAssertEqual(
+        SpaceSplitCard.fixedFreeSpaceNote(
+          for: freeExtent, targetName: "Fedora Remix", shownBytes: 192_000_000_000,
+          macOSBytes: 256_000_000_000),
+        "Fedora Remix uses all 192 GB of this free space. macOS stays 256 GB and isn’t changed.")
+
+      // A tight macOS resize where minimumBytes == maximumBytes sets
+      // isResizable = false, yet still shrinks macOS: never show the
+      // free-space reassurance.
+      let tightMacOSResize = Self.makePlan(
+        source: .macOSResize, diskTotalBytes: 245_000_000_000,
+        auroraBytes: 40_000_000_000, isResizable: true,
+        minimumBytes: 40_000_000_000, maximumBytes: 40_000_000_000)
+      XCTAssertFalse(tightMacOSResize.isResizable)
+      XCTAssertNil(
+        SpaceSplitCard.fixedFreeSpaceNote(
+          for: tightMacOSResize, targetName: "Omarchy", shownBytes: 40_000_000_000,
+          macOSBytes: 205_000_000_000))
+
+      let tightOtherResize = Self.makePlan(
+        source: .otherContainerResize, diskTotalBytes: 512_000_000_000,
+        auroraBytes: 64_000_000_000, isResizable: true,
+        minimumBytes: 64_000_000_000, maximumBytes: 64_000_000_000,
+        fixedMacOSBytes: 256_000_000_000, baselineMacOSBytes: 256_000_000_000,
+        otherAllocatedBytes: 192_000_000_000)
+      XCTAssertFalse(tightOtherResize.isResizable)
+      XCTAssertNil(
+        SpaceSplitCard.fixedFreeSpaceNote(
+          for: tightOtherResize, targetName: "Fedora Remix", shownBytes: 64_000_000_000,
+          macOSBytes: 256_000_000_000))
+    }
+
     private static func countCheckboxes(in view: NSView) -> Int {
       var count = 0
       if let button = view as? NSButton,
