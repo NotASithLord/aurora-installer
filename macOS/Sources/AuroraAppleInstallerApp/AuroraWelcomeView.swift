@@ -60,6 +60,7 @@ struct AuroraWelcomeView: View {
   }
 
   @Environment(\.installerFlavour) private var flavour
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   /// What this flavour may show: a flavour with its own target list (the
   /// Omarchy flavour lists only Omarchy) shows exactly that list, its
@@ -154,7 +155,10 @@ struct AuroraWelcomeView: View {
           .transition(.opacity)
         }
       }
-      .animation(.easeInOut(duration: InstallerMotion.standard), value: showsAll)
+      .animation(
+        reduceMotion ? nil : .easeInOut(duration: InstallerMotion.standard),
+        value: showsAll
+      )
       .frame(maxHeight: .infinity, alignment: .top)
     } note: {
       Text(selectedDistribution.map { Self.notice(for: $0) } ?? AttributedString())
@@ -431,18 +435,24 @@ private struct SelectionCardChrome<Content: View>: View {
   let selected: Bool
   @ViewBuilder var content: () -> Content
   @Environment(\.isFocused) private var focused
+  @Environment(\.installerFlavour) private var flavour
+  @Environment(\.colorSchemeContrast) private var contrast
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var hovered = false
   private let shape = RoundedRectangle(cornerRadius: InstallerTheme.cardRadius)
 
   var body: some View {
     content()
-      .background(InstallerTheme.card, in: shape)
+      .background(flavour.palette.surface.color, in: shape)
       .overlay {
         shape.strokeBorder(
           selected
-            ? InstallerTheme.accent
-            : (hovered ? Color.primary.opacity(0.25) : InstallerTheme.separator),
-          lineWidth: selected ? 2 : 1)
+            ? flavour.palette.accent.color
+            : (hovered
+              ? Color.primary.opacity(0.25)
+              : (contrast == .increased
+                ? flavour.palette.strongBorder.color : flavour.palette.border.color)),
+          lineWidth: selected ? 2 : (contrast == .increased ? 1.5 : 1))
       }
       .overlay {
         if focused {
@@ -457,13 +467,14 @@ private struct SelectionCardChrome<Content: View>: View {
           Image(systemName: "checkmark.circle.fill")
             .imageScale(.large)
             .symbolRenderingMode(.palette)
-            .foregroundStyle(.white, InstallerTheme.accent)
+            .foregroundStyle(flavour.palette.onAccent.color, flavour.palette.accent.color)
             .padding(Space.s)
             .accessibilityHidden(true)
         }
       }
       .contentShape(shape)
       .onHover { hovered = $0 }
+      .animation(reduceMotion ? nil : .easeOut(duration: InstallerMotion.fast), value: hovered)
   }
 }
 
