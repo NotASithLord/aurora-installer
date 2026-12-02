@@ -17,6 +17,9 @@ enum DistributionChooserLayout {
   /// The tile name's room: the tile less its inner padding on both sides.
   static let tileTextWidth = tileWidth - 2 * Space.s
   static let desktopColumns = 3
+  static let desktopCardSpacing = Space.l
+  static let desktopCardWidth =
+    (columnWidth - desktopCardSpacing * CGFloat(desktopColumns - 1)) / CGFloat(desktopColumns)
   static let coordinateSpace = "distribution-chooser"
   /// The hero card's height range: it grows into the room the window
   /// gives the first screen, up to this.
@@ -77,6 +80,22 @@ struct AuroraWelcomeView: View {
       return flavour.offered(from: distributions)
     }
     return distributions
+  }
+
+  /// Distributions shown on the "Other distributions" screen: omits the
+  /// featured hero entry (already presented on the first screen and reachable
+  /// via "Back to <featured>"), unless no other choices exist.
+  nonisolated static func listDistributions(
+    _ distributions: [DistributionDescriptor], in flavour: InstallerFlavour
+  ) -> [DistributionDescriptor] {
+    let all = shown(distributions, in: flavour)
+    guard let featured = flavour.featured(in: all) else { return all }
+    let others = all.filter { $0.targetID != featured.targetID }
+    return others.isEmpty ? all : others
+  }
+
+  private var listedDistributions: [DistributionDescriptor] {
+    Self.listDistributions(distributions, in: flavour)
   }
 
   /// The full list instead of the hero card.
@@ -149,7 +168,8 @@ struct AuroraWelcomeView: View {
             }
             choices
               .fixedSize(horizontal: false, vertical: true)
-              .frame(width: Layout.columnWidth, alignment: .leading)
+              .frame(width: Layout.columnWidth, alignment: .center)
+              .frame(maxWidth: .infinity, alignment: .center)
               .chooserFrame("choices", to: onLayoutFrame)
           }
           .transition(.opacity)
@@ -220,8 +240,15 @@ struct AuroraWelcomeView: View {
             EmptyView()
           }
           Spacer(minLength: Space.m)
-          Button("Other distributions") { showsAll = true }
-            .auroraSecondaryButton(size: .large)
+          Button("Other distributions") {
+            if let firstOther = listedDistributions.first,
+              selection.distribution == featured.distribution
+            {
+              select(firstOther)
+            }
+            showsAll = true
+          }
+          .auroraSecondaryButton(size: .large)
         }
       }
     }
@@ -246,7 +273,7 @@ struct AuroraWelcomeView: View {
   }
 
   private var choices: some View {
-    VStack(alignment: .leading, spacing: Space.s) {
+    VStack(alignment: .center, spacing: Space.s) {
       SectionLabel(text: "Distribution")
       distributionGrid
       if selectedDistribution?.supportsDesktop == true {
@@ -256,22 +283,20 @@ struct AuroraWelcomeView: View {
     }
   }
 
-  /// Fixed-size tiles, four to a row, in reading order.
+  /// Fixed-size tiles, up to four per row, horizontally centered.
   private var distributionGrid: some View {
-    let distributions = shown
+    let distributions = listedDistributions
     let rows = stride(from: 0, to: distributions.count, by: Layout.tilesPerRow).map {
       Array(distributions.indices[$0..<min($0 + Layout.tilesPerRow, distributions.count)])
     }
-    return Grid(
-      alignment: .leading, horizontalSpacing: Layout.tileSpacing,
-      verticalSpacing: Layout.tileSpacing
-    ) {
+    return VStack(alignment: .center, spacing: Layout.tileSpacing) {
       ForEach(rows, id: \.first) { row in
-        GridRow {
+        HStack(spacing: Layout.tileSpacing) {
           ForEach(row, id: \.self) { index in
             distributionTile(distributions[index], index: index)
           }
         }
+        .frame(maxWidth: .infinity, alignment: .center)
       }
     }
     // Arrow keys move the choice like a radio group, a row at a time for
@@ -353,32 +378,38 @@ struct AuroraWelcomeView: View {
           .foregroundStyle(.secondary)
       }
       .lineLimit(1)
+      .frame(maxWidth: .infinity, alignment: .center)
       .accessibilityElement(children: .combine)
       .chooserFrame("desktop-only", to: onLayoutFrame)
     } else {
-      // Always three columns, so a card is the same size whatever the count.
-      LazyVGrid(
-        columns: Array(
-          repeating: GridItem(.flexible(minimum: 0), spacing: Space.l, alignment: .top),
-          count: Layout.desktopColumns),
-        spacing: Space.m
-      ) {
-        ForEach(desktops) { desktop in
-          SelectionCard(
-            selected: selection.desktop == desktop.desktop,
-            label: desktop.title + ", " + desktop.blurb
-          ) {
-            selection.desktop = desktop.desktop
-          } content: {
-            VStack(alignment: .leading, spacing: Space.xs) {
-              DesktopPreview(desktop: desktop).clipShape(RoundedRectangle(cornerRadius: 9))
-              Text(desktop.title).font(InstallerTheme.label).lineLimit(1)
-              Text(desktop.blurb).font(InstallerTheme.caption)
-                .foregroundStyle(.secondary).lineLimit(1)
-            }.padding(Space.s).frame(maxWidth: .infinity, alignment: .leading)
+      // Fixed three-column card width, centered horizontally whatever the count.
+      let rows = stride(from: 0, to: desktops.count, by: Layout.desktopColumns).map {
+        Array(desktops[$0..<min($0 + Layout.desktopColumns, desktops.count)])
+      }
+      VStack(alignment: .center, spacing: Space.m) {
+        ForEach(rows.indices, id: \.self) { rowIndex in
+          HStack(alignment: .top, spacing: Layout.desktopCardSpacing) {
+            ForEach(rows[rowIndex]) { desktop in
+              SelectionCard(
+                selected: selection.desktop == desktop.desktop,
+                label: desktop.title + ", " + desktop.blurb
+              ) {
+                selection.desktop = desktop.desktop
+              } content: {
+                VStack(alignment: .leading, spacing: Space.xs) {
+                  DesktopPreview(desktop: desktop).clipShape(RoundedRectangle(cornerRadius: 9))
+                  Text(desktop.title).font(InstallerTheme.label).lineLimit(1)
+                  Text(desktop.blurb).font(InstallerTheme.caption)
+                    .foregroundStyle(.secondary).lineLimit(1)
+                }
+                .padding(Space.s)
+                .frame(width: Layout.desktopCardWidth, alignment: .leading)
+              }
+              .focused($focusedDesktop, equals: desktop.desktop)
+              .chooserFrame("desktop-\(desktop.desktop.rawValue)", to: onLayoutFrame)
+            }
           }
-          .focused($focusedDesktop, equals: desktop.desktop)
-          .chooserFrame("desktop-\(desktop.desktop.rawValue)", to: onLayoutFrame)
+          .frame(maxWidth: .infinity, alignment: .center)
         }
       }
       .onMoveCommand { direction in
