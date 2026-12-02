@@ -187,6 +187,28 @@
       }
     }
 
+    func testPalettesFollowSystemAppearanceAndAccentColour() {
+      for flavour in [InstallerFlavour.aurora, .omarchy] {
+        let palette = flavour.palette
+        XCTAssertEqual(palette.primary, .system(.accent))
+        XCTAssertEqual(palette.accent, .system(.accent))
+        XCTAssertEqual(palette.link, .system(.link))
+        XCTAssertEqual(palette.background, .system(.windowBackground))
+        XCTAssertEqual(palette.surface, .system(.controlBackground))
+        XCTAssertEqual(palette.border, .system(.separator))
+        XCTAssertEqual(palette.text, .system(.label))
+        XCTAssertEqual(palette.secondaryText, .system(.secondaryLabel))
+        XCTAssertEqual(palette.tertiaryText, .system(.tertiaryLabel))
+        XCTAssertEqual(palette.danger, .system(.systemRed))
+        XCTAssertEqual(palette.developer, .system(.systemOrange))
+      }
+      #if DEBUG || AURORA_PLAYGROUND
+        let controls = SimulationControls()
+        XCTAssertEqual(controls.appearance, .system)
+        XCTAssertNil(controls.appearance.colorScheme)
+      #endif
+    }
+
     private func readyHeight(developerMode: Bool) -> CGFloat {
       let plan = PlanDisplay(
         diskTotalBytes: 994_662_584_320, auroraBytes: 137_438_953_472,

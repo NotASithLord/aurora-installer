@@ -6,10 +6,26 @@
 
   @MainActor @Observable
   final class SimulationControls {
+    enum AppearanceOverride: String, CaseIterable, Identifiable {
+      case system = "System"
+      case light = "Light"
+      case dark = "Dark"
+      var id: String { rawValue }
+      var colorScheme: ColorScheme? {
+        switch self {
+        case .system: nil
+        case .light: .light
+        case .dark: .dark
+        }
+      }
+    }
+
     var scenario = launchScenario
     var channel = InstallerSimulationEnvironment.launchChannel
     var slow = false
-    var dark = true
+    /// Follows macOS system appearance live by default; testers may override
+    /// from the Simulation menu.
+    var appearance: AppearanceOverride = .system
     var generation = UUID()
     var environment = InstallerSimulationEnvironment(scenario: launchScenario)
     var canChangeChannel = false
