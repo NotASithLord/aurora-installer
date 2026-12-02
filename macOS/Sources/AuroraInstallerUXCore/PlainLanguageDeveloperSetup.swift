@@ -36,7 +36,7 @@
     public static let developerStubNameDefault = "Aurora Developer"
     public static let developerStubSizeLabel = "Stub size"
     public static let developerStage1Label = "Aura Stage 1"
-    public static let developerStage1Prompt = "Bundled default (or choose a custom .macho)"
+    public static let developerStage1Prompt = "Bundled default (.macho)"
     public static let developerStage1Choose = "Choose…"
     public static let developerStage1Clear = "Use bundled"
     public static let developerSameAs = "Same as:"
