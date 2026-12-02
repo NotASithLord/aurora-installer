@@ -1029,6 +1029,7 @@ struct OnePageInstallerView: View {
 struct PrefetchStrip: View {
   let state: PayloadPrefetchState
   var onRetry: (() -> Void)?
+  @Environment(\.installerFlavour) private var flavour
 
   var body: some View {
     if showsStrip {
@@ -1037,11 +1038,13 @@ struct PrefetchStrip: View {
           HStack {
             Text(PlainLanguage.prefetchTitle(for: state))
               .font(InstallerTheme.heading)
+              .foregroundStyle(flavour.palette.text.color)
             Spacer(minLength: 8)
             if let accessory {
               Text(accessory)
                 .font(InstallerTheme.detail)
-                .foregroundStyle(InstallerTheme.secondaryText)
+                .monospacedDigit()
+                .foregroundStyle(flavour.palette.secondaryText.color)
             }
           }
           if case .failed(let reason) = state {
@@ -1050,6 +1053,7 @@ struct PrefetchStrip: View {
               .textSelection(.enabled)
             if let onRetry {
               Button(PlainLanguage.prefetchRetry, action: onRetry)
+                .auroraSecondaryButton(size: .regular)
             }
           } else {
             ProgressTrack(fraction: fraction)
@@ -1057,6 +1061,7 @@ struct PrefetchStrip: View {
         }
       }
       .padding(.vertical, Space.s)
+      .accessibilityElement(children: .contain)
     }
   }
 
@@ -1141,14 +1146,20 @@ struct EncryptDiskToggle: View {
 /// planning) keep the last position instead of resetting.
 struct DownloadPanel: View {
   let update: AssetProgressUpdate
+  @Environment(\.installerFlavour) private var flavour
 
   private var package: AssetProgressRow? { update.rows.first { $0.role == "payload" } }
 
   var body: some View {
     VStack(spacing: Space.xl) {
       VStack(spacing: Space.s) {
-        Text("Preparing to install").font(InstallerTheme.title)
-        Text(title).font(InstallerTheme.body).foregroundStyle(.secondary)
+        Text("Preparing to install")
+          .font(InstallerTheme.title)
+          .foregroundStyle(flavour.palette.text.color)
+          .accessibilityAddTraits(.isHeader)
+        Text(title)
+          .font(InstallerTheme.body)
+          .foregroundStyle(flavour.palette.secondaryText.color)
       }
       VStack(spacing: Space.s) {
         ProgressTrack(fraction: fraction)
@@ -1157,11 +1168,13 @@ struct DownloadPanel: View {
             Text(
               "\(PlainLanguage.bytes(package.bytesCompleted)) of \(PlainLanguage.bytes(package.totalBytes))"
             )
+            .monospacedDigit()
           }
           Spacer()
           if let fraction { Text("\(Int(fraction * 100))%").monospacedDigit() }
         }
-        .font(InstallerTheme.detail).foregroundStyle(.secondary)
+        .font(InstallerTheme.detail)
+        .foregroundStyle(flavour.palette.secondaryText.color)
       }
     }
     .frame(maxWidth: 420)
@@ -1393,6 +1406,7 @@ struct InstallPanel: View {
   var targetName = "Linux"
   @Environment(\.installerFlavour) private var flavour
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.colorSchemeContrast) private var contrast
 
   var body: some View {
     if flavour.id == .omarchy {
@@ -1407,23 +1421,30 @@ struct InstallPanel: View {
       flavour.artwork.installing()
         .frame(maxHeight: 96)
       VStack(spacing: Space.xs) {
-        Text("Installing \(targetName)").font(InstallerTheme.title)
+        Text("Installing \(targetName)")
+          .font(InstallerTheme.title)
+          .foregroundStyle(flavour.palette.text.color)
           .accessibilityAddTraits(.isHeader)
-        Text(Self.phaseLine(progress.phaseTitle)).font(InstallerTheme.body)
-          .foregroundStyle(InstallerTheme.secondaryText)
+        Text(Self.phaseLine(progress.phaseTitle))
+          .font(InstallerTheme.body)
+          .foregroundStyle(flavour.palette.secondaryText.color)
           .multilineTextAlignment(.center)
       }
       VStack(alignment: .leading, spacing: Space.s) {
         bar
         HStack {
-          Text("\(Int((fraction * 100).rounded()))% · \(stepCount)")
+          let percent = Int((fraction * 100).rounded())
+          Text("\(percent)% · \(stepCount)")
+            .accessibilityLabel("\(percent) percent, \(stepCount)")
           Spacer(minLength: Space.m)
           TimelineView(.periodic(from: progress.startedAt, by: 1)) { context in
             Text("\(elapsed(at: context.date)) elapsed")
+              .accessibilityAddTraits(.updatesFrequently)
           }
         }
         .monospacedDigit()
-        .font(InstallerTheme.detail).foregroundStyle(InstallerTheme.secondaryText)
+        .font(InstallerTheme.detail)
+        .foregroundStyle(flavour.palette.secondaryText.color)
         LazyVGrid(
           columns: [
             GridItem(.flexible(minimum: 0), alignment: .leading),
@@ -1441,7 +1462,7 @@ struct InstallPanel: View {
                 )
                 .foregroundStyle(
                   index <= progress.stepIndex
-                    ? InstallerTheme.text : InstallerTheme.secondaryText
+                    ? flavour.palette.text.color : flavour.palette.secondaryText.color
                 )
                 .lineLimit(1)
                 .truncationMode(.tail)
@@ -1501,12 +1522,18 @@ struct InstallPanel: View {
           )
           .frame(width: max(8, proxy.size.width * fraction))
       }
+      .overlay {
+        if contrast == .increased {
+          Capsule().strokeBorder(flavour.palette.strongBorder.color, lineWidth: 1)
+        }
+      }
     }
     .frame(height: 8)
     .animation(reduceMotion ? nil : .easeOut(duration: InstallerMotion.standard), value: fraction)
     .accessibilityElement()
     .accessibilityLabel("Progress")
     .accessibilityValue("\(Int((fraction * 100).rounded())) percent")
+    .accessibilityAddTraits(.updatesFrequently)
   }
 
   private var stepCount: String {
