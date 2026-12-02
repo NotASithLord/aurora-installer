@@ -190,8 +190,8 @@
           (try? NativeInspectionPolicy.Version.atLeast(entry.version, minimum)) == true
         else { return false }
         if let hw = liveHardware {
-          if let minBoot = entry.minimumBoot,
-            (try? NativeInspectionPolicy.Version.bootAtLeast(hw.bootVersion, minBoot)) != true
+          if let minBoot = entry.minimumBoot, let boot = hw.bootVersion,
+            (try? NativeInspectionPolicy.Version.bootAtLeast(boot, minBoot)) != true
           {
             return false
           }
