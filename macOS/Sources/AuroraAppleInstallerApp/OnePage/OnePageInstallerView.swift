@@ -301,18 +301,12 @@ struct OnePageInstallerView: View {
     session.setEncryptLinuxDisk(descriptor.encryptsByDefault)
   }
 
-  /// Space's Continue: on to Ready to install, or, in a flavour without that
-  /// screen, approve this plan and ask for the password.
+  /// Space's Continue: always advances to the review/overview confirmation
+  /// screen (never auto-approving on Space, and with no extra checkboxes on
+  /// Space).
   private func continueFromSpace() async {
     if session.planNeedsCheck { await session.checkDraftAllocation() }
     guard !session.planNeedsCheck else { return }
-    guard flavour.has(.review) else {
-      applyEncryptionDefault()
-      session.setAcknowledged(true)
-      session.approve()
-      if session.canStartInstallation { session.presentInstallCredentials() }
-      return
-    }
     showsReview = true
   }
 
@@ -674,14 +668,11 @@ struct OnePageInstallerView: View {
           .auroraSecondaryButton()
           .keyboardShortcut(.cancelAction)
       }
-      Button(flavour.has(.review) ? "Continue" : planAction(plan)) {
+      Button("Continue") {
         Task { await continueFromSpace() }
       }
       .auroraPrimaryButton()
-      .disabled(
-        session.isBusy || session.isEditingSize
-          || (!flavour.has(.review) && session.prefetchState != .verified)
-      )
+      .disabled(session.isBusy || session.isEditingSize)
       .keyboardShortcut(.defaultAction)
 
     case .planReview(let plan, let acknowledged):
