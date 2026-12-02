@@ -190,18 +190,18 @@
           (try? NativeInspectionPolicy.Version.atLeast(entry.version, minimum)) == true
         else { return false }
         if let hw = liveHardware {
-          if let minBoot = entry.minimumBoot, let boot = hw.bootVersion,
-            (try? NativeInspectionPolicy.Version.bootAtLeast(boot, minBoot)) != true
+          if let boot = hw.bootVersion,
+            (try? NativeInspectionPolicy.Version.bootAtLeast(boot, entry.minimumBoot)) != true
           {
             return false
           }
-          if let minMacOS = entry.minimumMacOS, let macOS = hw.macOSVersion,
-            (try? NativeInspectionPolicy.Version.atLeast(macOS, minMacOS)) != true
+          if let macOS = hw.macOSVersion,
+            (try? NativeInspectionPolicy.Version.atLeast(macOS, entry.minimumMacOS)) != true
           {
             return false
           }
-          if let minRecovery = entry.minimumRecovery, let recovery = hw.recoveryVersion,
-            (try? NativeInspectionPolicy.Version.atLeast(recovery, minRecovery)) != true
+          if let recovery = hw.recoveryVersion,
+            (try? NativeInspectionPolicy.Version.atLeast(recovery, entry.minimumRecovery)) != true
           {
             return false
           }
