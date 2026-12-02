@@ -44,8 +44,7 @@
             InstallerFlavour.current.id == .omarchy ? "Omarchy" : "Fedora Remix"
           InstallerPage(
             header: InstallerPageHeader(device: .simulation, channel: .testing),
-            step: .space, title: "How much space for \(targetName)?",
-            centersContent: true
+            step: .space, title: "How much space for \(targetName)?"
           ) {
             VStack(alignment: .leading, spacing: Space.l) {
               SpaceSplitCard(
@@ -82,14 +81,6 @@
           } actions: {
             if screen == "existing" {
               Button("Erase Linux…", role: .destructive, action: {}).auroraSecondaryButton()
-            } else if screen.hasPrefix("allocation") {
-              HStack(spacing: Space.l) {
-                if screen == "allocation-checking" {
-                  Button("Stop checking", action: {}).auroraSecondaryButton()
-                }
-                Button("Install Aurora", action: {}).auroraPrimaryButton()
-                  .disabled(screen != "allocation-ready").keyboardShortcut(.defaultAction)
-              }
             } else {
               Text("Keep this Mac open and plugged in.")
                 .font(InstallerTheme.detail).foregroundStyle(.secondary)
@@ -104,22 +95,6 @@
       switch screen {
       case "existing":
         ExistingInstallationContent()
-      case "prefetch":
-        DiskSplitPanel(plan: plan, editable: false, isBusy: false, onSizeChosen: { _ in })
-        PrefetchStrip(state: .downloading(completed: 1_520_000_000, total: 4_280_000_000))
-      case "allocation", "allocation-free", "allocation-other", "allocation-checking",
-        "allocation-editing", "allocation-ready":
-        DiskSplitPanel(
-          plan: plan, editable: plan.isResizable, isBusy: screen == "allocation-checking",
-          pendingAllocationBytes: screen == "allocation-checking" ? 160_000_000_000 : nil,
-          onSizeChosen: { allocation = $0 },
-          opensSizePromptForPreview: screen == "allocation-editing")
-        EncryptDiskToggle(isOn: true, enabled: true, onChange: { _ in })
-        Toggle(
-          PlainLanguage.planAcknowledgement(resizesMacOS: plan.allocationSource != .freeExtent),
-          isOn: .constant(screen == "allocation-ready")
-        )
-        .toggleStyle(.checkbox).controlSize(.regular).font(InstallerTheme.body)
       case "loading":
         PreparationStatusPanel()
       case "preparing":

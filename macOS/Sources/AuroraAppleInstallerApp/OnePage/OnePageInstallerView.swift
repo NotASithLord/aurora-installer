@@ -249,7 +249,7 @@ struct OnePageInstallerView: View {
         device: device, channel: session.existingInstallationChannel ?? channel,
         existingInstallation: session.existingInstallationChannel != nil),
       step: flowStep, title: pageTitle,
-      centersContent: pageContentAlignment == .center || isSpace,
+      centersContent: pageContentAlignment == .center,
       scrolls: isPartitions || isReview || isInstalling,
       grows: isInstalling
     ) {
@@ -520,6 +520,9 @@ struct OnePageInstallerView: View {
           onEditingChange: { session.setSizeEditing($0) }
         )
         .onAppear(perform: applyEncryptionDefault)
+        if let notice = session.allocationNotice {
+          CautionCallout(text: notice)
+        }
         if !flavour.has(.review), session.prefetchState != .verified {
           PrefetchStrip(
             state: session.prefetchState,
@@ -659,7 +662,11 @@ struct OnePageInstallerView: View {
       .keyboardShortcut(.defaultAction)
 
     case .planReview(let plan, _) where Self.usesSpaceScreen(plan) && !showsReview:
-      if session.canReturnToPartitions {
+      if session.canCancelPlanPreparation {
+        Button("Stop checking", action: session.cancelPlanPreparation)
+          .auroraSecondaryButton()
+          .keyboardShortcut(.cancelAction)
+      } else if session.canReturnToPartitions {
         Button(OmarchyStrings.current.back, action: session.returnToPartitions)
           .auroraSecondaryButton()
           .keyboardShortcut(.cancelAction)
@@ -1331,6 +1338,7 @@ struct DiskSplitPanel: View {
 
 struct DiskSizePrompt: View {
   @Binding var input: DiskSizeInput
+  var targetName = "Aurora"
   let minimumBytes: UInt64
   let maximumBytes: UInt64
   let onApply: () -> Void
@@ -1339,12 +1347,12 @@ struct DiskSizePrompt: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: Space.l) {
-      Text("Space for Aurora").font(InstallerTheme.sheetTitle)
+      Text("Space for \(targetName)").font(InstallerTheme.sheetTitle)
       HStack(spacing: Space.s) {
         TextField("Size", text: $input.text)
           .textFieldStyle(.roundedBorder).font(InstallerTheme.control)
           .frame(width: 110).focused($focused).autocorrectionDisabled()
-          .accessibilityLabel("Aurora size in gigabytes")
+          .accessibilityLabel("\(targetName) size in gigabytes")
           .onSubmit { if input.requestedBytes != nil { onApply() } }
         Text("GB").font(InstallerTheme.body).foregroundStyle(.secondary)
       }
